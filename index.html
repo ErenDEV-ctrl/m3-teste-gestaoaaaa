@@ -253,6 +253,35 @@ body.autenticado header .m3-tema{flex-direction:row;}
 .m3-tema-icone svg{width:16px;height:16px;stroke-width:1.7;}
 .m3-tema-icone[aria-pressed="true"]{background:var(--ok-bg);color:var(--accent);border-color:transparent;}
 .m3-tema-icone:hover{background:var(--bg);border-color:var(--border);}
+/* --- M3: alinhamento global das informações --- */
+main{ text-align:center; }
+main section, main h2, main p, main .muted, main .card, main .inv-resumo, main .inicio-identidade{ text-align:center; }
+main .inicio-identidade{ justify-content:center; }
+main .row{ justify-content:center; }
+main .field{ align-items:center; text-align:center; }
+main table th, main table td{ text-align:center; }
+main input, main select{ text-align:center; text-align-last:center; }
+main .status-stack{ align-items:center; }
+main .mov-acoes{ justify-content:center; }
+
+/* Exceções pedidas: nomes de itens e informações monetárias permanecem alinhados à esquerda. */
+main .alinha-item,
+main .alinha-item input,
+main .alinha-item select,
+main input.alinha-item,
+main select.alinha-item{ text-align:left !important; text-align-last:left !important; }
+main .alinha-monetario,
+main .alinha-monetario input,
+main .alinha-monetario select,
+main input.alinha-monetario,
+main select.alinha-monetario,
+main .money,
+main .money input,
+main .financeiro-valor,
+main .financeiro-chip{ text-align:left !important; text-align-last:left !important; }
+main .money{ justify-content:flex-start; }
+main .field.alinha-monetario,
+main .field.alinha-item{ align-items:flex-start; }
 </style>
 <script>
 function definirTemaM3(tema){
@@ -1185,6 +1214,44 @@ function setTab(id){
   activeTab=id;render();
   if(id==='administracao')carregarUsuariosAdmin({renderizar:true});
 }
+function aplicarAlinhamentoGlobalM3(){
+  const main=document.getElementById('main');
+  if(!main)return;
+
+  const ehMonetario=texto=>/(preço|valor\s+(unitário|das entradas|das saídas|previsto)|saldo\s+financeiro|economia|sobrecusto|financeir|r\$)/i.test(String(texto||''));
+  const ehItem=texto=>/^(item|item novo|produto|nome do item)$/i.test(String(texto||'').trim());
+
+  main.querySelectorAll('table').forEach(tabela=>{
+    const cabecalhos=[...tabela.querySelectorAll('tr:first-child th')];
+    cabecalhos.forEach((th,indice)=>{
+      const titulo=th.textContent.trim();
+      const classe=ehMonetario(titulo)?'alinha-monetario':ehItem(titulo)?'alinha-item':'';
+      if(!classe)return;
+      [...tabela.rows].forEach(linha=>{
+        const celula=linha.cells?.[indice];
+        if(celula)celula.classList.add(classe);
+      });
+    });
+  });
+
+  main.querySelectorAll('.field').forEach(campo=>{
+    const rotulo=[...campo.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent).join(' ').trim();
+    if(ehMonetario(rotulo))campo.classList.add('alinha-monetario');
+    else if(ehItem(rotulo))campo.classList.add('alinha-item');
+  });
+
+  main.querySelectorAll('input,select').forEach(el=>{
+    const id=(el.id||'').toLowerCase();
+    const aria=(el.getAttribute('aria-label')||'').toLowerCase();
+    if(/(preco|preço|valor)/i.test(id+' '+aria))el.classList.add('alinha-monetario');
+    if(/(nome do item|produto)/i.test(id+' '+aria))el.classList.add('alinha-item');
+  });
+
+  main.querySelectorAll('td,p,.muted,span').forEach(el=>{
+    if(/R\$\s*[\d.,-]+/.test(el.textContent||''))el.classList.add('alinha-monetario');
+  });
+}
+
 function render(){
   if(activeTab==='contratos')activeTab='dashboard';
   if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
@@ -1200,6 +1267,7 @@ function render(){
     const p=state.projetos.find(x=>mesmoId(x.id,activeTab));
     main.innerHTML=p?renderProjeto(p):'<section><h2>Acesso indisponível</h2></section>';
   }
+  aplicarAlinhamentoGlobalM3();
   queueMicrotask(aplicarPermissoesInterface);
 }
 
