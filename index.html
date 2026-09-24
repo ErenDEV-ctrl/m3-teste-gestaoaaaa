@@ -47,9 +47,11 @@ main{max-width:1320px; margin:0 auto; padding:1.2rem; padding-bottom:3rem;}
 .status-stack{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;}
 .status-contexto{display:inline-flex;align-items:center;gap:.38rem;font-size:.74rem;font-weight:600;line-height:1.2;color:var(--muted);}
 .status-contexto::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto;}
+.status-contexto.ok{color:var(--ok);}
 .status-contexto.atencao{color:var(--accent-2);}
 .status-contexto.critico{color:var(--danger);}
 .status-contexto.neutro{color:var(--muted);}
+.mov-status-preview{margin-top:.65rem;min-height:1rem;}
 section{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; margin-bottom:1rem;}
 h2{font-size:1.02rem; margin:0 0 .7rem; color:var(--accent);}
 .overflow{overflow-x:auto;}
@@ -1527,7 +1529,8 @@ function renderProjeto(p){
     if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
     else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
     if(acima) status.push('<span class="status-contexto atencao">Preço acima do previsto</span>');
-    const alerta = status.length ? '<div class="status-stack" role="status">'+status.join('')+'</div>' : '';
+    if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
+    const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
     return `<tr>
       <td><input aria-label="Nome do item" value="${escapeHtml(it.nome)}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'nome',this.value)"></td>
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
@@ -1662,7 +1665,7 @@ function renderMovimentacao(){
       <td>${escapeHtml(c?.numero || p?.nome || 'Contrato removido')}</td>
       <td>${l.tipo==='saida'?'Saída':'Entrada'}</td>
       <td>${exibirSaldoLancamento(saldoHistoricoContrato(l))}</td>
-      <td>${alertaSaldoHistorico(l)}${excessoLancamento(l)>0?`<span class="badge badge-danger">⚠ Acima do previsto</span><div class="muted">Excedente total: ${fmt(excessoLancamento(l))}${l.precoLicitadoNoMomento != null?`<br>Previsto/un.: ${fmt(l.precoLicitadoNoMomento)}<br>Excedente/un.: ${fmt(excessoUnitario(l.valorUnitario,l.precoLicitadoNoMomento))}`:''}</div>`:'—'}</td>
+      <td>${alertaSaldoHistorico(l)}</td>
       <td><button class="action" onclick="editarLancamento(${arg(l.id)})">Editar</button> <button class="icon" onclick="excluirLancamento(${arg(l.id)})">Excluir</button></td></tr>`;
   }).join('') || '<tr><td colspan="9" class="muted">Sem movimentações registradas.</td></tr>';
   return `<section>${renderIdentidade('Movimentações')}<h2>${movEditId===null?'Lançamento de Itens':'Editar lançamento'}</h2>
@@ -1674,7 +1677,7 @@ function renderMovimentacao(){
       <div class="field">Data da movimentação<input id="mov-data" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" aria-label="Data da movimentação, dia/mês/ano" oninput="mascaraDataBR(this)" value="${new Date().toLocaleDateString('pt-BR')}"></div>
       <div class="field">Valor unitário (R$)<input id="mov-valor" oninput="atualizarAlertaPreco()" type="number" min="0" step="0.01" required></div>
       <button class="action" onclick="registrarMovimentacao()" ${projetos.length?'':'disabled'}>${movEditId===null?'Registrar movimentação':'Salvar alterações'}</button>${movEditId!==null?'<button class="icon" onclick="cancelarEdicaoLancamento()">Cancelar edição</button>':''}
-    </div><div id="mov-alerta-preco" role="status" aria-live="polite"></div>${projetos.length?'':'<p class="muted">Cadastre um contrato com centro de custo para registrar movimentações.</p>'}
+    </div><div id="mov-alerta-preco" class="mov-status-preview" role="status" aria-live="polite"></div>${projetos.length?'':'<p class="muted">Cadastre um contrato com centro de custo para registrar movimentações.</p>'}
   </section><section><div class="row" style="justify-content:space-between"><h2>Histórico de Lançamentos</h2>
     <button class="action" onclick="exportarMovimentacoesCSV()">Exportar CSV</button></div>
     <div class="overflow"><table><tr><th>Data</th><th>Item</th><th>Quantidade</th><th>Valor unitário</th><th>Contrato</th><th>Tipo</th><th>Saldo contratual após lançamento</th><th>Alertas</th><th></th></tr>${linhas}</table></div>
@@ -1704,17 +1707,22 @@ function atualizarAlertaPreco(){
   const mesmoItem=anterior && mesmoId(anterior.projetoId,p?.id) && mesmoId(anterior.itemId,it?.itemId);
   const precoBase=mesmoItem ? (anterior.precoLicitadoNoMomento ?? it?.precoLicitado) : it?.precoLicitado;
   const excesso=it && valor!=='' ? excessoUnitario(valor,precoBase) : 0;
-  const mensagens=[];
-  if(excesso>0) mensagens.push('⚠ Valor acima do previsto em contrato: '+fmt(excesso)+' por unidade. Preço previsto: '+fmt(precoBase)+(quantidade>0?'. Excedente nesta movimentação: '+fmt(excesso*quantidade):''));
+  const status=[];
+  if(excesso>0){
+    status.push('<span class="status-contexto atencao">Preço acima do previsto: '+fmt(excesso)+' por unidade'+(quantidade>0?' · excedente total '+fmt(excesso*quantidade):'')+'</span>');
+  }
   if(it && Number.isSafeInteger(quantidade) && quantidade>0){
     const base=saldoItemContrato(p.id,it)-(mesmoItem?efeitoSaldo(anterior.tipo,anterior.quantidade):0);
     const saldo=base+efeitoSaldo(tipo,quantidade);
-    if(saldo<0) mensagens.push('⚠ Saldo negativo: após o lançamento, o saldo será '+invNumero(saldo)+'.');
-    else if(saldo===0) mensagens.push('⚠ Saldo zerado após o lançamento.');
-    if(tipo==='saida' && quantidade>Number(it.cota)) mensagens.push('⚠ Quantidade superior à prevista no contrato ('+it.cota+').');
+    if(saldo<0) status.push('<span class="status-contexto critico">Saldo ficará negativo: '+invNumero(saldo)+'</span>');
+    else if(saldo===0) status.push('<span class="status-contexto neutro">Saldo ficará zerado</span>');
+    if(tipo==='saida' && quantidade>Number(it.cota)) status.push('<span class="status-contexto atencao">Quantidade acima do previsto: '+invNumero(it.cota)+'</span>');
   }
-  alvo.className=mensagens.length?'alerta-preco':'';
-  alvo.textContent=mensagens.join(' ');
+  if(it && valor!=='' && Number.isSafeInteger(quantidade) && quantidade>0 && status.length===0){
+    status.push('<span class="status-contexto ok">Movimentação dentro do previsto</span>');
+  }
+  alvo.className='mov-status-preview';
+  alvo.innerHTML=status.length?'<div class="status-stack">'+status.join('')+'</div>':'';
 }
 function registrarMovimentacao(){
   const projetoId = document.getElementById('mov-contrato')?.value;
@@ -1787,9 +1795,20 @@ function alertaSaldoHistorico(l){
   const saldoCalculado=saldoHistoricoContrato(l);
   const temSaldo=saldoCalculado!=null && Number.isFinite(saldoCalculado);
   const saldo=temSaldo?saldoCalculado:null;
-  const acima=l.tipo==='saida' && Number(l.quantidade)>Number(l.quantidadePrevistaNoMomento ?? it?.cota);
-  const alerta=temSaldo ? (saldo<0?'<span class="badge badge-crit">⚠ Saldo negativo: '+invNumero(saldo)+'</span> ':saldo===0?'<span class="badge badge-crit">⚠ Saldo zerado</span> ':'') : (l.alertas || []).includes('SALDO_NEGATIVO')?'<span class="badge badge-crit">⚠ Alerta de saldo registrado</span> ':'';
-  return alerta+(acima?'<span class="badge badge-crit">⚠ Quantidade acima do previsto</span> ':'');
+  const qtdAcima=l.tipo==='saida' && Number(l.quantidade)>Number(l.quantidadePrevistaNoMomento ?? it?.cota);
+  const excesso=excessoLancamento(l);
+  const status=[];
+  if(temSaldo){
+    if(saldo<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(saldo)+'</span>');
+    else if(saldo===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
+  }else if((l.alertas || []).includes('SALDO_NEGATIVO')){
+    status.push('<span class="status-contexto critico">Alerta de saldo registrado</span>');
+  }
+  if(qtdAcima) status.push('<span class="status-contexto atencao">Quantidade acima do previsto</span>');
+  if(excesso>0) status.push('<span class="status-contexto atencao">Preço acima do previsto</span>');
+  if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
+  const detalhe=excesso>0?'<div class="muted" style="margin-top:.25rem">Excedente total: '+fmt(excesso)+(l.precoLicitadoNoMomento != null?'<br>Previsto/un.: '+fmt(l.precoLicitadoNoMomento)+' · Excedente/un.: '+fmt(excessoUnitario(l.valorUnitario,l.precoLicitadoNoMomento)):'')+'</div>':'';
+  return '<div class="status-stack" role="status">'+status.join('')+'</div>'+detalhe;
 }
 function editarLancamento(id){
   const l=state.lancamentos.find(x=>mesmoId(x.id,id)); if(!l){ toast('Lançamento não encontrado'); return; }
