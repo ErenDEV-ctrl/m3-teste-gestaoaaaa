@@ -185,6 +185,13 @@ body:not(.autenticado) header,body:not(.autenticado) main{display:none;}
 .aviso-perfil{padding:.55rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.78rem;color:var(--muted);margin-bottom:.8rem;}
 .admin-toolbar{display:flex;gap:.65rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:.75rem 0 1rem;}
 .admin-toolbar .muted{max-width:760px;}
+.admin-toolbar-acoes{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;}
+.admin-novo-usuario{margin:-.25rem 0 1rem;padding:.85rem;border:1px solid var(--border);border-radius:9px;background:var(--bg);}
+.admin-novo-usuario .row{align-items:end;}
+.admin-novo-usuario .field{min-width:180px;flex:1 1 180px;}
+.admin-novo-usuario .field.email{flex-basis:260px;}
+.admin-novo-usuario .field.senha{flex-basis:220px;}
+.admin-novo-usuario .acoes{display:flex;gap:.4rem;align-items:center;}
 .usuarios-tabela{width:100%;table-layout:fixed;}
 .usuarios-tabela th,.usuarios-tabela td{vertical-align:middle;padding:.5rem .45rem;}
 .usuarios-tabela th{font-size:.72rem;white-space:nowrap;}
@@ -509,7 +516,7 @@ async function sair(){
   if(canalRealtime){await supabaseClient.removeChannel(canalRealtime);canalRealtime=null;}
   await supabaseClient.auth.signOut();
   sessaoAtual=null;perfilAtual=null;permissoesAtual={};nuvemPronta=false;
-  usuariosAdmin=[];permissoesAdmin=[];painelPermissoesAberto=false;usuarioPermissoesSelecionado='';usuariosAdminCarregados=false;exibirLogin();
+  usuariosAdmin=[];permissoesAdmin=[];painelPermissoesAberto=false;usuarioPermissoesSelecionado='';usuariosAdminCarregados=false;novoUsuarioAdminAberto=false;exibirLogin();
 }
 async function carregarPerfil(){
   const uid=sessaoAtual?.user?.id; if(!uid)throw new Error('Sessão inválida');
@@ -542,6 +549,7 @@ let painelPermissoesAberto=false;
 let usuarioPermissoesSelecionado='';
 let usuariosAdminCarregados=false;
 let usuariosAdminCarregando=false;
+let novoUsuarioAdminAberto=false;
 function formatarDataHora(valor){
   if(!valor)return '—';
   try{return new Date(valor).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});}catch(_){return '—';}
@@ -685,6 +693,51 @@ function renderPermissoesAdmin(){
     ${editor}
   </section>`;
 }
+function alternarNovoUsuarioAdmin(){
+  novoUsuarioAdminAberto=!novoUsuarioAdminAberto;
+  render();
+  if(novoUsuarioAdminAberto)setTimeout(()=>document.getElementById('novo-usr-nome')?.focus(),0);
+}
+async function criarUsuarioAdmin(){
+  if(!podeAdministrar()){toast('Somente administradores podem criar usuários.');return;}
+  const nome=document.getElementById('novo-usr-nome')?.value.trim()||'';
+  const email=document.getElementById('novo-usr-email')?.value.trim().toLowerCase()||'';
+  const papel=document.getElementById('novo-usr-papel')?.value||'consulta';
+  const senha=document.getElementById('novo-usr-senha')?.value||'';
+  if(!nome){toast('Informe o nome do usuário.');return;}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast('Informe um e-mail válido.');return;}
+  if(senha.length<8){toast('A senha temporária deve ter pelo menos 8 caracteres.');return;}
+  if(!['admin','operador','consulta'].includes(papel)){toast('Selecione um perfil válido.');return;}
+  const botao=document.getElementById('novo-usr-criar');
+  if(botao){botao.disabled=true;botao.textContent='Criando...';}
+  try{
+    const {data,error}=await supabaseClient.functions.invoke('m3-admin-criar-usuario',{body:{nome,email,papel,senha}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.error);
+    const criado=data?.usuario;
+    novoUsuarioAdminAberto=false;
+    await carregarUsuariosAdmin({renderizar:false});
+    if(criado?.papel==='operador'){
+      painelPermissoesAberto=true;
+      usuarioPermissoesSelecionado=criado.id;
+    }
+    render();
+    toast('Usuário criado com sucesso.');
+  }catch(e){
+    console.error(e);
+    let mensagem=e?.message||'Não foi possível criar o usuário.';
+    try{
+      const contexto=e?.context;
+      if(contexto&&typeof contexto.json==='function'){
+        const corpo=await contexto.json();
+        if(corpo?.error)mensagem=corpo.error;
+      }
+    }catch(_){}
+    toast(mensagem);
+    if(botao){botao.disabled=false;botao.textContent='Criar usuário';}
+  }
+}
+
 function renderAdministracao(){
   if(!podeAdministrar())return `<section><h2>Acesso restrito</h2><p class="muted">Somente administradores podem gerenciar usuários.</p></section>`;
   if(!usuariosAdminCarregados&&!usuariosAdminCarregando)setTimeout(()=>carregarUsuariosAdmin({renderizar:true}),0);
@@ -708,9 +761,20 @@ function renderAdministracao(){
       <td><div class="admin-acoes"><button class="action" onclick="salvarUsuarioAdmin('${u.id}')">Salvar</button></div></td>
     </tr>`;
   }).join('') || `<tr><td colspan="6" class="muted">${usuariosAdminCarregando?'Carregando usuários...':'Nenhum usuário encontrado.'}</td></tr>`;
+  const novoUsuario=novoUsuarioAdminAberto?`<div class="admin-novo-usuario">
+    <div class="row">
+      <label class="field">Nome<input id="novo-usr-nome" autocomplete="off" placeholder="Nome do usuário"></label>
+      <label class="field email">E-mail<input id="novo-usr-email" type="email" autocomplete="off" placeholder="usuario@empresa.com"></label>
+      <label class="field">Perfil<select id="novo-usr-papel"><option value="consulta">Consulta</option><option value="operador">Operador</option><option value="admin">Administrador</option></select></label>
+      <label class="field senha">Senha temporária<input id="novo-usr-senha" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres"></label>
+      <div class="acoes"><button id="novo-usr-criar" class="action" onclick="criarUsuarioAdmin()">Criar usuário</button><button class="icon" onclick="alternarNovoUsuarioAdmin()">Cancelar</button></div>
+    </div>
+    <div class="muted" style="margin-top:.45rem">O novo usuário será criado ativo. Para Operadores, as permissões por aba podem ser configuradas logo após a criação.</div>
+  </div>`:'';
   return `<section>
     ${renderIdentidade('Usuários e Acessos','Usuários e permissões do sistema')}
-    <div class="admin-toolbar"><div class="muted">Defina o perfil geral do usuário e, para Operadores, configure abaixo exatamente o que pode fazer em cada aba.</div><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div>
+    <div class="admin-toolbar"><div class="muted">Defina o perfil geral do usuário e, para Operadores, configure abaixo exatamente o que pode fazer em cada aba.</div><div class="admin-toolbar-acoes"><button class="action" onclick="alternarNovoUsuarioAdmin()">+ Novo Usuário</button><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div></div>
+    ${novoUsuario}
     <div class="admin-usuarios-wrap"><table class="usuarios-tabela">
       <colgroup><col style="width:23%"><col style="width:12%"><col style="width:10%"><col style="width:31%"><col style="width:16%"><col style="width:8%"></colgroup>
       <thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Permissões</th><th>Última alteração</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div>
