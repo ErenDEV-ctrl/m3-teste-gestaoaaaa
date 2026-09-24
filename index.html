@@ -558,7 +558,7 @@ function renderPermissoesAdmin(){
     return `<section class="perm-panel">
       <div class="perm-head">
         <h2 class="perm-title">Permissões por aba</h2>
-        <button class="perm-toggle" onclick="alternarPainelPermissoes()">Configurar ▾</button>
+        <button class="perm-toggle" aria-label="Abrir permissões" title="Abrir permissões" onclick="alternarPainelPermissoes()">▾</button>
       </div>
     </section>`;
   }
@@ -585,7 +585,7 @@ function renderPermissoesAdmin(){
   return `<section class="perm-panel">
     <div class="perm-head">
       <h2 class="perm-title">Permissões por aba</h2>
-      <button class="perm-toggle" onclick="alternarPainelPermissoes()">Fechar ×</button>
+      <button class="perm-toggle" aria-label="Fechar permissões" title="Fechar permissões" onclick="alternarPainelPermissoes()">×</button>
     </div>
     <div class="perm-select-row">
       <label class="field">Operador
