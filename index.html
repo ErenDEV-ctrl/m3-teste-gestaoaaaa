@@ -502,18 +502,47 @@ function resumoPermissoesUsuario(u){
   if(u.papel==='admin')return '<div class="admin-permissoes-resumo"><span class="admin-perm-chip admin-perm-total"><strong>Acesso total</strong></span></div>';
   if(u.papel==='consulta')return '<div class="admin-permissoes-resumo"><span class="admin-perm-chip admin-perm-leitura">Somente leitura</span></div>';
   if(u.papel!=='operador')return '<span class="admin-perm-vazio">—</span>';
-  const chips=[];
-  for(const [modulo,label] of MODULOS_PERMISSAO){
+
+  const acessos=MODULOS_PERMISSAO.map(([modulo,label])=>{
     const p=permissoesAdmin.find(x=>x.usuario_id===u.id&&x.modulo===modulo);
-    if(!p?.visualizar)continue;
+    if(!p?.visualizar)return {modulo,label,descricao:'Sem acesso'};
     const acoes=ACOES_PERMISSAO.filter(a=>a!=='visualizar'&&p?.[a]);
-    let descricao='Leitura';
-    if(acoes.length===3)descricao='Completo';
-    else if(acoes.length)descricao=acoes.map(a=>a==='inserir'?'Inserir':a==='editar'?'Editar':'Excluir').join(' + ');
-    const cls=descricao==='Completo'?' admin-perm-total':'';
-    chips.push(`<span class="admin-perm-chip${cls}"><strong>${escapeHtml(label)}</strong> · ${escapeHtml(descricao)}</span>`);
+    if(acoes.length===3)return {modulo,label,descricao:'Total'};
+    if(!acoes.length)return {modulo,label,descricao:'Leitura'};
+    return {
+      modulo,label,
+      descricao:acoes.map(a=>a==='inserir'?'Inserir':a==='editar'?'Editar':'Excluir').join(' + ')
+    };
+  });
+
+  const grupos=new Map();
+  for(const acesso of acessos){
+    if(!grupos.has(acesso.descricao))grupos.set(acesso.descricao,[]);
+    grupos.get(acesso.descricao).push(acesso);
   }
-  return chips.length?`<div class="admin-permissoes-resumo">${chips.join('')}</div>`:'<span class="admin-perm-vazio">Nenhuma aba liberada</span>';
+
+  if(grupos.size===1){
+    const descricao=acessos[0].descricao;
+    const cls=descricao==='Total'?' admin-perm-total':descricao==='Leitura'?' admin-perm-leitura':'';
+    return `<div class="admin-permissoes-resumo"><span class="admin-perm-chip${cls}"><strong>Todos</strong> · ${escapeHtml(descricao)}</span></div>`;
+  }
+
+  const chips=[];
+  const ordenados=[...grupos.entries()].sort((a,b)=>{
+    const prioridade=d=>d==='Total'?0:d==='Inserir'?1:d==='Editar'?2:d==='Excluir'?3:d==='Leitura'?4:d==='Sem acesso'?6:5;
+    return prioridade(a[0])-prioridade(b[0]);
+  });
+
+  for(const [descricao,itens] of ordenados){
+    let rotulo;
+    if(itens.length===acessos.length-1)rotulo='Demais';
+    else if(itens.length===1)rotulo=itens[0].label;
+    else rotulo=itens.map(x=>x.label).join(' + ');
+    const cls=descricao==='Total'?' admin-perm-total':descricao==='Leitura'?' admin-perm-leitura':'';
+    chips.push(`<span class="admin-perm-chip${cls}"><strong>${escapeHtml(rotulo)}</strong> · ${escapeHtml(descricao)}</span>`);
+  }
+
+  return `<div class="admin-permissoes-resumo">${chips.join('')}</div>`;
 }
 async function carregarUsuariosAdmin({renderizar=true}={}){
   if(!podeAdministrar())return [];
