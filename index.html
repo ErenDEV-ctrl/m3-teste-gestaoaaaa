@@ -378,14 +378,21 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_72-eMjM86YAh2dj4YqX5hg_ttdTyqkM
 const supabaseClient = globalThis.supabase ? globalThis.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
 }) : null;
-let sessaoAtual=null, perfilAtual=null, nuvemPronta=false, canalRealtime=null;
+let sessaoAtual=null, perfilAtual=null, permissoesAtual={}, nuvemPronta=false, canalRealtime=null;
 let filaNuvem=Promise.resolve(), gravacoesPendentes=0, estadoEnfileirado=JSON.parse(JSON.stringify(state));
 let timerRealtime=null;
 const clonar=v=>JSON.parse(JSON.stringify(v));
 function papelAtual(){return perfilAtual?.papel || '';}
 function podeAdministrar(){return papelAtual()==='admin';}
-function podeMovimentar(){return papelAtual()==='admin' || papelAtual()==='operador';}
+function podeAcao(modulo,acao='visualizar'){
+  if(podeAdministrar())return true;
+  if(papelAtual()==='consulta')return acao==='visualizar';
+  if(papelAtual()!=='operador')return false;
+  return !!permissoesAtual?.[modulo]?.[acao];
+}
+function podeMovimentar(){return podeAcao('movimentacao','inserir');}
 function nomePapel(p){return p==='admin'?'Administrador':p==='operador'?'Operador':p==='consulta'?'Consulta':p||'Sem perfil';}
+function nomeModuloPermissao(m){return m==='contratos'?'Contratos':m==='centro_custo'?'Centro de custo':m==='movimentacao'?'Movimentação':m==='inventario'?'Inventário':m;}
 function cacheLocal(estado){try{localStorage.setItem('gdc_state',JSON.stringify(estado));return true;}catch(e){return false;}}
 function definirStatusNuvem(tipo,texto){
   const el=document.getElementById('status-nuvem'); if(!el)return;
@@ -421,17 +428,36 @@ async function entrar(evento){
 async function sair(){
   if(canalRealtime){await supabaseClient.removeChannel(canalRealtime);canalRealtime=null;}
   await supabaseClient.auth.signOut();
-  sessaoAtual=null;perfilAtual=null;nuvemPronta=false;usuariosAdmin=[];usuariosAdminCarregados=false;exibirLogin();
+  sessaoAtual=null;perfilAtual=null;permissoesAtual={};nuvemPronta=false;
+  usuariosAdmin=[];permissoesAdmin=[];usuariosAdminCarregados=false;exibirLogin();
 }
 async function carregarPerfil(){
   const uid=sessaoAtual?.user?.id; if(!uid)throw new Error('Sessão inválida');
-  const {data,error}=await supabaseClient.from('perfis').select('id,papel,nome,email,ativo,senha_temporaria').eq('id',uid).single();
-  if(error)throw error;
-  if(!data?.ativo)throw new Error('Seu acesso está desativado. Procure o administrador.');
-  perfilAtual=data; atualizarCabecalhoSessao();
+  const [perfilRes,permRes]=await Promise.all([
+    supabaseClient.from('perfis').select('id,papel,nome,email,ativo,senha_temporaria').eq('id',uid).single(),
+    supabaseClient.from('permissoes_modulo').select('modulo,visualizar,inserir,editar,excluir').eq('usuario_id',uid)
+  ]);
+  if(perfilRes.error)throw perfilRes.error;
+  if(permRes.error)throw permRes.error;
+  if(!perfilRes.data?.ativo)throw new Error('Seu acesso está desativado. Procure o administrador.');
+  perfilAtual=perfilRes.data;
+  permissoesAtual={};
+  for(const p of permRes.data||[]){
+    permissoesAtual[p.modulo]={visualizar:!!p.visualizar,inserir:!!p.inserir,editar:!!p.editar,excluir:!!p.excluir};
+  }
+  atualizarCabecalhoSessao();
 }
 
+
+const MODULOS_PERMISSAO=[
+  ['contratos','Contratos'],
+  ['centro_custo','Centro de custo'],
+  ['movimentacao','Movimentação'],
+  ['inventario','Inventário']
+];
+const ACOES_PERMISSAO=['visualizar','inserir','editar','excluir'];
 let usuariosAdmin=[];
+let permissoesAdmin=[];
 let usuariosAdminCarregados=false;
 let usuariosAdminCarregando=false;
 function formatarDataHora(valor){
@@ -443,23 +469,50 @@ function responsavelAlteracaoUsuario(id){
   const u=usuariosAdmin.find(x=>x.id===id);
   return u?.nome || u?.email || 'Administrador';
 }
+function permissaoAdminValor(usuarioId,modulo,acao){
+  const p=permissoesAdmin.find(x=>x.usuario_id===usuarioId&&x.modulo===modulo);
+  return !!p?.[acao];
+}
 async function carregarUsuariosAdmin({renderizar=true}={}){
   if(!podeAdministrar())return [];
   if(usuariosAdminCarregando)return usuariosAdmin;
   usuariosAdminCarregando=true;
   try{
-    const {data,error}=await supabaseClient.from('perfis')
-      .select('id,nome,email,papel,ativo,senha_temporaria,created_at,updated_at,updated_by')
-      .order('email',{ascending:true});
-    if(error)throw error;
-    usuariosAdmin=data||[];usuariosAdminCarregados=true;
+    const [usuariosRes,permissoesRes]=await Promise.all([
+      supabaseClient.from('perfis')
+        .select('id,nome,email,papel,ativo,senha_temporaria,created_at,updated_at,updated_by')
+        .order('email',{ascending:true}),
+      supabaseClient.from('permissoes_modulo')
+        .select('usuario_id,modulo,visualizar,inserir,editar,excluir,updated_at,updated_by')
+        .order('usuario_id',{ascending:true})
+    ]);
+    if(usuariosRes.error)throw usuariosRes.error;
+    if(permissoesRes.error)throw permissoesRes.error;
+    usuariosAdmin=usuariosRes.data||[];
+    permissoesAdmin=permissoesRes.data||[];
+    usuariosAdminCarregados=true;
     if(renderizar&&activeTab==='administracao')render();
     return usuariosAdmin;
   }catch(e){
-    console.error('Falha ao carregar usuários',e);
-    toast('Não foi possível carregar os usuários.');
+    console.error('Falha ao carregar usuários/permissões',e);
+    toast('Não foi possível carregar os usuários e permissões.');
     return [];
   }finally{usuariosAdminCarregando=false;}
+}
+function renderPermissoesAdmin(){
+  const operadores=(usuariosAdmin||[]).filter(u=>u.papel==='operador');
+  if(!operadores.length)return '<section><h2>Permissões por aba</h2><p class="muted">Nenhum operador cadastrado.</p></section>';
+  const blocos=operadores.map(u=>{
+    const linhas=MODULOS_PERMISSAO.map(([modulo,label])=>`<tr>
+      <td><b>${escapeHtml(label)}</b></td>
+      ${ACOES_PERMISSAO.map(acao=>`<td style="text-align:center"><input type="checkbox" id="perm-${u.id}-${modulo}-${acao}" ${permissaoAdminValor(u.id,modulo,acao)?'checked':''}></td>`).join('')}
+    </tr>`).join('');
+    return `<div class="admin-nota" style="margin-bottom:1rem">
+      <div class="admin-toolbar"><div><b>${escapeHtml(u.nome||u.email||'Operador')}</b><div class="muted">${escapeHtml(u.email||'')}</div></div><button class="action" onclick="salvarPermissoesAdmin('${u.id}')">Salvar permissões</button></div>
+      <div class="overflow"><table class="usuarios-tabela"><thead><tr><th>Aba</th><th>Visualizar</th><th>Inserir</th><th>Editar</th><th>Excluir</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    </div>`;
+  }).join('');
+  return `<section><h2>Permissões por aba</h2><p class="muted">As permissões abaixo valem para Operadores. Administradores têm acesso total; Consulta permanece somente leitura.</p>${blocos}</section>`;
 }
 function renderAdministracao(){
   if(!podeAdministrar())return `<section><h2>Acesso restrito</h2><p class="muted">Somente administradores podem gerenciar usuários.</p></section>`;
@@ -485,10 +538,10 @@ function renderAdministracao(){
   }).join('') || `<tr><td colspan="5" class="muted">${usuariosAdminCarregando?'Carregando usuários...':'Nenhum usuário encontrado.'}</td></tr>`;
   return `<section>
     ${renderIdentidade('Administração','Usuários e permissões do sistema')}
-    <div class="admin-toolbar"><div class="muted">Novos usuários recebem automaticamente o perfil <b>Consulta</b>. Aqui o administrador pode promover para Operador ou Administrador e bloquear/liberar o acesso.</div><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div>
+    <div class="admin-toolbar"><div class="muted">Defina o perfil geral do usuário e, para Operadores, configure abaixo exatamente o que pode fazer em cada aba.</div><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div>
     <div class="admin-usuarios-wrap"><table class="usuarios-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Última alteração</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="admin-nota"><b>Proteção ativa:</b> o último administrador ativo não pode ser rebaixado nem desativado. Toda mudança de perfil ou status é registrada na auditoria do banco. O e-mail de login é administrado pelo Supabase Auth e não é alterado nesta tela.</div>
-  </section>`;
+    <div class="admin-nota"><b>Proteção ativa:</b> o último administrador ativo não pode ser rebaixado nem desativado. Permissões e mudanças de perfil ficam registradas na auditoria do banco.</div>
+  </section>${renderPermissoesAdmin()}`;
 }
 async function salvarUsuarioAdmin(id){
   if(!podeAdministrar()){toast('Somente administradores podem alterar usuários.');return;}
@@ -518,10 +571,24 @@ async function salvarUsuarioAdmin(id){
   if(proprio){
     perfilAtual={...perfilAtual,...data};atualizarCabecalhoSessao();
     if(!data.ativo){await sair();return;}
-    if(data.papel!=='admin'){activeTab='dashboard';usuariosAdmin=[];usuariosAdminCarregados=false;render();toast('Seu perfil foi atualizado.');return;}
+    if(data.papel!=='admin'){activeTab=primeiraAbaPermitida()||'dashboard';usuariosAdmin=[];permissoesAdmin=[];usuariosAdminCarregados=false;render();toast('Seu perfil foi atualizado.');return;}
   }
   usuariosAdmin=usuariosAdmin.map(u=>u.id===id?data:u);
   toast('Usuário atualizado com sucesso.');
+  await carregarUsuariosAdmin({renderizar:true});
+}
+async function salvarPermissoesAdmin(id){
+  if(!podeAdministrar()){toast('Somente administradores podem alterar permissões.');return;}
+  const alvo=usuariosAdmin.find(u=>u.id===id);
+  if(!alvo||alvo.papel!=='operador'){toast('As permissões por aba são configuradas para usuários Operadores.');return;}
+  const rows=MODULOS_PERMISSAO.map(([modulo])=>{
+    const row={usuario_id:id,modulo,updated_by:sessaoAtual?.user?.id||null};
+    for(const acao of ACOES_PERMISSAO)row[acao]=!!document.getElementById(`perm-${id}-${modulo}-${acao}`)?.checked;
+    return row;
+  });
+  const {error}=await supabaseClient.from('permissoes_modulo').upsert(rows,{onConflict:'usuario_id,modulo'});
+  if(error){console.error(error);toast('Não foi possível salvar as permissões.');return;}
+  toast('Permissões atualizadas com sucesso.');
   await carregarUsuariosAdmin({renderizar:true});
 }
 async function processarMudancaPerfilRealtime(payload){
@@ -529,7 +596,7 @@ async function processarMudancaPerfilRealtime(payload){
   if(id&&id===sessaoAtual?.user?.id){
     try{
       await carregarPerfil();
-      if(activeTab==='administracao'&&!podeAdministrar())activeTab='dashboard';
+      if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
       render();
     }catch(e){
       console.error(e);
@@ -540,6 +607,18 @@ async function processarMudancaPerfilRealtime(payload){
   }
   if(podeAdministrar()&&activeTab==='administracao')await carregarUsuariosAdmin({renderizar:true});
 }
+async function processarMudancaPermissaoRealtime(payload){
+  const id=payload?.new?.usuario_id||payload?.old?.usuario_id;
+  if(id&&id===sessaoAtual?.user?.id){
+    try{
+      await carregarPerfil();
+      if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
+      render();
+    }catch(e){console.error(e);}
+  }
+  if(podeAdministrar()&&activeTab==='administracao')await carregarUsuariosAdmin({renderizar:true});
+}
+
 function linhasGdcItens(s){return (s.projetos||[]).flatMap(p=>(p.itens||[]).map(it=>({
   centro_id:String(p.id),item_id:String(it.itemId),nome:it.nome,unidade:it.unidade||'un',
   preco_licitado:Number(it.precoLicitado)||0,cota:Number(it.cota)||0,saldo:Number(it.saldo)||0
@@ -558,35 +637,61 @@ function diffRows(antigos,novos,key){
   for(const [k,row] of a)if(!n.has(k))deletes.push(row);
   return {upserts,deletes,antigos:a,novos:n};
 }
-function diffMovimentos(antigos,novos){
-  const d=diffRows(antigos,novos,r=>String(r.id));
-  const adicionados=d.upserts.filter(r=>!d.antigos.has(String(r.id)));
-  const alterados=d.upserts.filter(r=>d.antigos.has(String(r.id)));
+function diffAcoes(antigos,novos,key){
+  const d=diffRows(antigos,novos,key);
+  const adicionados=d.upserts.filter(r=>!d.antigos.has(key(r)));
+  const alterados=d.upserts.filter(r=>d.antigos.has(key(r)));
   return {...d,adicionados,alterados};
 }
-function validarOperador(base,novo){
+function diffMovimentos(antigos,novos){return diffAcoes(antigos,novos,r=>String(r.id));}
+function diffPermitido(modulo,d){
+  if(d.adicionados.length&&!podeAcao(modulo,'inserir'))return false;
+  if(d.alterados.length&&!podeAcao(modulo,'editar'))return false;
+  if(d.deletes.length&&!podeAcao(modulo,'excluir'))return false;
+  return true;
+}
+function validarPermissoesOperador(base,novo){
+  const contratos=diffAcoes(linhasGdcContratos(base),linhasGdcContratos(novo),r=>String(r.id));
+  const centros=diffAcoes(linhasGdcCentros(base),linhasGdcCentros(novo),r=>String(r.id));
   const dg=diffMovimentos(linhasGdcLancamentos(base),linhasGdcLancamentos(novo));
-  const di=diffMovimentos(linhasInvMov(base),linhasInvMov(novo));
-  if(dg.deletes.length||dg.alterados.length||di.deletes.length||di.alterados.length)return false;
-  if(mudou(linhasGdcContratos(base),linhasGdcContratos(novo)))return false;
-  if(mudou(linhasGdcCentros(base),linhasGdcCentros(novo)))return false;
-  if(mudou(linhasInvItens(base),linhasInvItens(novo)))return false;
-  if(mudou(linhasInvCentros(base),linhasInvCentros(novo)))return false;
+  const invItens=diffAcoes(linhasInvItens(base),linhasInvItens(novo),r=>String(r.id));
+  const invCentros=diffAcoes(linhasInvCentros(base),linhasInvCentros(novo),r=>String(r.id));
+  const invMov=diffMovimentos(linhasInvMov(base),linhasInvMov(novo));
+
+  if(!diffPermitido('contratos',contratos))return false;
+  if(!diffPermitido('centro_custo',centros))return false;
+  if(!diffPermitido('movimentacao',dg))return false;
+  if(!diffPermitido('inventario',invItens)||!diffPermitido('inventario',invCentros)||!diffPermitido('inventario',invMov))return false;
+
   const afetados=new Map();
-  for(const l of dg.adicionados){const k=String(l.centro_id)+'|'+String(l.item_id);afetados.set(k,(afetados.get(k)||0)+efeitoSaldo(l.tipo,l.quantidade));}
-  const b=mapa(linhasGdcItens(base),r=>r.centro_id+'|'+r.item_id),n=mapa(linhasGdcItens(novo),r=>r.centro_id+'|'+r.item_id);
-  if(b.size!==n.size)return false;
-  for(const [k,antes] of b){
-    const depois=n.get(k);if(!depois)return false;
-    const a={...antes},d={...depois};delete a.saldo;delete d.saldo;if(mudou(a,d))return false;
+  const somar=(k,v)=>afetados.set(k,(afetados.get(k)||0)+v);
+  for(const l of dg.adicionados)somar(String(l.centro_id)+'|'+String(l.item_id),efeitoSaldo(l.tipo,l.quantidade));
+  for(const l of dg.deletes)somar(String(l.centro_id)+'|'+String(l.item_id),-efeitoSaldo(l.tipo,l.quantidade));
+  for(const l of dg.alterados){
+    const old=dg.antigos.get(String(l.id));
+    if(old)somar(String(old.centro_id)+'|'+String(old.item_id),-efeitoSaldo(old.tipo,old.quantidade));
+    somar(String(l.centro_id)+'|'+String(l.item_id),efeitoSaldo(l.tipo,l.quantidade));
+  }
+
+  const b=mapa(linhasGdcItens(base),r=>r.centro_id+'|'+r.item_id);
+  const n=mapa(linhasGdcItens(novo),r=>r.centro_id+'|'+r.item_id);
+  for(const [k,depois] of n){
+    const antes=b.get(k);
+    if(!antes){
+      if(!podeAcao('centro_custo','inserir'))return false;
+      continue;
+    }
+    const a={...antes},d={...depois};delete a.saldo;delete d.saldo;
+    if(mudou(a,d)&&!podeAcao('centro_custo','editar'))return false;
     const esperado=Number(antes.saldo)+(afetados.get(k)||0);
     if(Math.abs(Number(depois.saldo)-esperado)>1e-9)return false;
   }
+  for(const [k] of b)if(!n.has(k)&&!podeAcao('centro_custo','excluir'))return false;
   return true;
 }
 function alteracaoPermitida(base,novo){
   if(podeAdministrar())return true;
-  if(papelAtual()==='operador')return validarOperador(base,novo);
+  if(papelAtual()==='operador')return validarPermissoesOperador(base,novo);
   return false;
 }
 async function checar(res){if(res.error)throw res.error;return res.data;}
@@ -645,7 +750,7 @@ async function sincronizarDiferencas(base,novo){
 function persist(novoEstado=state){
   if(!sessaoAtual||!nuvemPronta){toast('Sem conexão de escrita com a nuvem. Nenhuma alteração foi salva.');return false;}
   const base=clonar(estadoEnfileirado);
-  if(!alteracaoPermitida(base,novoEstado)){toast(papelAtual()==='consulta'?'Seu perfil é somente consulta.':'Seu perfil de operador permite registrar movimentações, mas não alterar cadastros ou históricos.');return false;}
+  if(!alteracaoPermitida(base,novoEstado)){toast(papelAtual()==='consulta'?'Seu perfil é somente consulta.':'Esta ação não está liberada nas permissões deste operador.');return false;}
   const destino=clonar(novoEstado); cacheLocal(destino); estadoEnfileirado=clonar(destino); gravacoesPendentes++;
   filaNuvem=filaNuvem.then(async()=>{
     await sincronizarDiferencas(base,destino); gravacoesPendentes--;
@@ -730,6 +835,7 @@ async function assinarRealtime(){
     ch=ch.on('postgres_changes',{event:'*',schema:'public',table:tabela},programarRecargaRealtime);
   }
   ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'perfis'},payload=>{processarMudancaPerfilRealtime(payload).catch(console.error);});
+  ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'permissoes_modulo'},payload=>{processarMudancaPermissaoRealtime(payload).catch(console.error);});
   canalRealtime=ch.subscribe(status=>{
     if(status==='SUBSCRIBED')definirStatusNuvem('','Tempo real ativo');
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')definirStatusNuvem('offline','Tempo real reconectando');
@@ -752,23 +858,60 @@ async function inicializarAplicacao(){
 }
 function aplicarPermissoesInterface(){
   if(!document.body.classList.contains('autenticado'))return;
-  const admin=podeAdministrar(),mov=podeMovimentar();
-  const adminFns=['criarCentroCustoManual','editContrato','novoContrato','editItem','adicionarItem','editProjeto','editarLancamento','excluirLancamento','excluirItem','excluirCentroCusto','excluirContrato','invSalvarItem','invEditarItem','invExcluirItem','invSalvarCentro','invAlternarCentro','invExcluirCentro','invEditarMov','invExcluirMov'];
+  const bloquear=(el,msg)=>{if(!el)return;el.disabled=true;el.classList.add('permissao-bloqueada');el.title=msg||'Ação não permitida para este perfil';};
+  const regras=[
+    ['novoContrato','contratos','inserir'],['editContrato','contratos','editar'],['excluirContrato','contratos','excluir'],
+    ['criarCentroCustoManual','centro_custo','inserir'],['adicionarItem','centro_custo','inserir'],['editItem','centro_custo','editar'],['editProjeto','centro_custo','editar'],['excluirItem','centro_custo','excluir'],['excluirCentroCusto','centro_custo','excluir'],
+    ['editarLancamento','movimentacao','editar'],['excluirLancamento','movimentacao','excluir'],
+    ['invEditarItem','inventario','editar'],['invExcluirItem','inventario','excluir'],['invAlternarCentro','inventario','editar'],['invExcluirCentro','inventario','excluir'],['invEditarMov','inventario','editar'],['invExcluirMov','inventario','excluir']
+  ];
   for(const el of document.querySelectorAll('[onclick],[onchange]')){
     const codigo=(el.getAttribute('onclick')||'')+' '+(el.getAttribute('onchange')||'');
-    if(!admin&&adminFns.some(fn=>codigo.includes(fn))){el.disabled=true;el.classList.add('permissao-bloqueada');el.title='Disponível apenas para administrador';}
+    let modulo=null,acao=null;
+    if(codigo.includes('registrarMovimentacao')){modulo='movimentacao';acao=movEditId!==null?'editar':'inserir';}
+    else if(codigo.includes('invSalvarItem')){modulo='inventario';acao=invEditItem!==null?'editar':'inserir';}
+    else if(codigo.includes('invSalvarCentro')){modulo='inventario';acao=invEditCentro!==null?'editar':'inserir';}
+    else if(codigo.includes('invSalvarMov')){modulo='inventario';acao=invEditMov!==null?'editar':'inserir';}
+    else{
+      const r=regras.find(([fn])=>codigo.includes(fn));
+      if(r){modulo=r[1];acao=r[2];}
+    }
+    if(modulo&&!podeAcao(modulo,acao))bloquear(el,`Sem permissão para ${acao} em ${nomeModuloPermissao(modulo)}`);
   }
-  if(!mov){
-    for(const id of ['mov-contrato','mov-item','mov-tipo','mov-qtd','mov-valor','mov-data','inv-mov-centro','inv-mov-item','inv-mov-tipo','inv-mov-qtd','inv-mov-valor','inv-mov-data']){const el=document.getElementById(id);if(el){el.disabled=true;el.classList.add('permissao-bloqueada');}}
-    for(const el of document.querySelectorAll('[onclick*="registrarMovimentacao"],[onclick*="invSalvarMov"]')){el.disabled=true;el.classList.add('permissao-bloqueada');}
+
+  if(!podeAcao('contratos','editar')){
+    for(const el of document.querySelectorAll('input[onchange*="editContrato"]'))bloquear(el,'Sem permissão para editar Contratos');
   }
-  if(!admin){
-    for(const el of document.querySelectorAll('input[onchange*="editContrato"],input[onchange*="editItem"],select[onchange*="editItem"],input[onchange*="editProjeto"]')){el.disabled=true;el.classList.add('permissao-bloqueada');}
+  if(!podeAcao('centro_custo','editar')){
+    for(const el of document.querySelectorAll('input[onchange*="editItem"],select[onchange*="editItem"],input[onchange*="editProjeto"]'))bloquear(el,'Sem permissão para editar Centro de custo');
   }
+
+  const movAcao=movEditId!==null?'editar':'inserir';
+  if(!podeAcao('movimentacao',movAcao)){
+    for(const id of ['mov-contrato','mov-item','mov-tipo','mov-qtd','mov-valor','mov-data'])bloquear(document.getElementById(id),'Sem permissão para esta movimentação');
+  }
+  const invMovAcao=invEditMov!==null?'editar':'inserir';
+  if(!podeAcao('inventario',invMovAcao)){
+    for(const id of ['inv-mov-centro','inv-mov-item','inv-mov-tipo','inv-mov-qtd','inv-mov-valor','inv-mov-data'])bloquear(document.getElementById(id),'Sem permissão para esta ação no Inventário');
+  }
+  const invItemAcao=invEditItem!==null?'editar':'inserir';
+  if(!podeAcao('inventario',invItemAcao)){
+    for(const id of ['inv-item-produto','inv-item-categoria','inv-item-unidade','inv-item-minimo','inv-item-inicial','inv-item-entradas','inv-item-saidas','inv-item-atual'])bloquear(document.getElementById(id),'Sem permissão para esta ação no Inventário');
+  }
+  const invCentroAcao=invEditCentro!==null?'editar':'inserir';
+  if(!podeAcao('inventario',invCentroAcao)){
+    for(const id of ['inv-cc-nome','inv-cc-codigo','inv-cc-responsavel'])bloquear(document.getElementById(id),'Sem permissão para esta ação no Inventário');
+  }
+
   const main=document.getElementById('main');
   if(main&&!main.querySelector('.aviso-perfil')){
     const aviso=document.createElement('div');aviso.className='aviso-perfil';
-    aviso.textContent=admin?'Perfil Administrador: acesso completo.':papelAtual()==='operador'?'Perfil Operador: leitura geral e registro de novas movimentações. Edição e exclusão ficam bloqueadas.':'Perfil Consulta: acesso somente para visualização e exportação.';
+    if(podeAdministrar())aviso.textContent='Perfil Administrador: acesso completo.';
+    else if(papelAtual()==='consulta')aviso.textContent='Perfil Consulta: acesso somente para visualização e exportação.';
+    else{
+      const liberadas=MODULOS_PERMISSAO.filter(([m])=>podeAcao(m,'visualizar')).map(([,l])=>l);
+      aviso.textContent='Perfil Operador: permissões específicas por aba. Acesso: '+(liberadas.join(', ')||'nenhuma aba liberada')+'.';
+    }
     main.prepend(aviso);
   }
 }
@@ -839,38 +982,55 @@ function criarCentroCusto(nome, gestor, contratoId){
 }
 
 // ---------- RENDER ----------
+function moduloDaAba(id){
+  if(id==='dashboard')return 'contratos';
+  if(id==='contratos'||state.projetos.some(p=>mesmoId(p.id,id)))return 'centro_custo';
+  if(id==='movimentacao')return 'movimentacao';
+  if(id==='inventario')return 'inventario';
+  if(id==='administracao')return 'administracao';
+  return null;
+}
+function podeAcessarAba(id){
+  if(id==='administracao')return podeAdministrar();
+  const modulo=moduloDaAba(id);
+  return modulo?podeAcao(modulo,'visualizar'):false;
+}
+function primeiraAbaPermitida(){
+  for(const id of ['dashboard','contratos','movimentacao','inventario'])if(podeAcessarAba(id))return id;
+  return podeAdministrar()?'administracao':null;
+}
 function renderNav(){
-  const nav = document.getElementById('nav');
-  const tabs = [['dashboard','Contratos'], ['contratos','Centro de custo'], ['movimentacao','Movimentação'], ['inventario','Inventário']];
+  const nav=document.getElementById('nav');
+  const base=[['dashboard','Contratos'],['contratos','Centro de custo'],['movimentacao','Movimentação'],['inventario','Inventário']];
+  const tabs=base.filter(([id])=>podeAcessarAba(id));
   if(podeAdministrar())tabs.push(['administracao','Administração']);
-  const ativoNav = tabs.some(([id])=>id===activeTab) ? activeTab : (state.projetos.some(p=>p.id===activeTab) ? 'contratos' : activeTab);
-  nav.innerHTML = tabs.map(([id,label])=>
-    `<button class="${ativoNav===id?'active':''}" onclick="setTab('${id}')">${label}</button>`
-  ).join('');
+  const ativoNav=tabs.some(([id])=>id===activeTab)?activeTab:(state.projetos.some(p=>mesmoId(p.id,activeTab))?'contratos':activeTab);
+  nav.innerHTML=tabs.map(([id,label])=>`<button class="${ativoNav===id?'active':''}" onclick="setTab('${id}')">${label}</button>`).join('');
 }
 function setTab(id){
-  if(id==='administracao'&&!podeAdministrar()){toast('Somente administradores podem acessar esta área.');return;}
-  if(id==='inventario' && activeTab!=='inventario') invTela='inicio';
-  if(id!=='movimentacao') movEditId=null;
+  if(!podeAcessarAba(id)){toast('Esta aba não está liberada para o seu usuário.');return;}
+  if(id==='inventario'&&activeTab!=='inventario')invTela='inicio';
+  if(id!=='movimentacao')movEditId=null;
   activeTab=id;render();
   if(id==='administracao')carregarUsuariosAdmin({renderizar:true});
 }
-
 function render(){
-  if(activeTab==='administracao'&&!podeAdministrar())activeTab='dashboard';
+  if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
   renderNav();
-  const main = document.getElementById('main');
-  if (activeTab === 'dashboard') main.innerHTML = renderDashboard();
-  else if (activeTab === 'contratos') main.innerHTML = renderContratos();
-  else if (activeTab === 'inventario'){main.innerHTML=renderInventario();if(invTela==='movimentacao')invAlertaMov();if(invTela==='geral')invAjustarDezLinhas();}
-  else if (activeTab === 'movimentacao'){ main.innerHTML = renderMovimentacao(); atualizarItensMovimentacao(); }
-  else if (activeTab === 'administracao') main.innerHTML = renderAdministracao();
-  else {
-    const p = state.projetos.find(x=>x.id===activeTab);
-    main.innerHTML = p ? renderProjeto(p) : renderDashboard();
+  const main=document.getElementById('main');
+  if(!activeTab){main.innerHTML='<section><h2>Acesso não configurado</h2><p class="muted">Seu usuário não possui nenhuma aba liberada. Procure o administrador.</p></section>';return;}
+  if(activeTab==='dashboard')main.innerHTML=renderDashboard();
+  else if(activeTab==='contratos')main.innerHTML=renderContratos();
+  else if(activeTab==='inventario'){main.innerHTML=renderInventario();if(invTela==='movimentacao')invAlertaMov();if(invTela==='geral')invAjustarDezLinhas();}
+  else if(activeTab==='movimentacao'){main.innerHTML=renderMovimentacao();atualizarItensMovimentacao();}
+  else if(activeTab==='administracao')main.innerHTML=renderAdministracao();
+  else{
+    const p=state.projetos.find(x=>mesmoId(x.id,activeTab));
+    main.innerHTML=p?renderProjeto(p):'<section><h2>Acesso indisponível</h2></section>';
   }
   queueMicrotask(aplicarPermissoesInterface);
 }
+
 
 function renderIdentidade(titulo,subtitulo=''){
   return `<div class="inicio-identidade"><img src="data:image/png;base64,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" alt="Logotipo institucional" width="204" height="192"><div><h2>${escapeHtml(titulo)}</h2>${subtitulo?`<p class="muted">${escapeHtml(subtitulo)}</p>`:''}</div></div>`;
@@ -1613,7 +1773,7 @@ function invSalvarItem(){
     const dados={produto,categoria,unidade,minimo:valores.minimo,inicial:valores.inicial,
       entradasBase:Number((valores.entradas-entradasMov).toFixed(6)),saidasBase:Number((valores.saidas-saidasMov).toFixed(6)),atualBase:Number((valores.atual-entradasMov+saidasMov).toFixed(6))};
     if(it)Object.assign(it,dados);
-    else d.itens.push({id:'INV-'+String(d.proximoItem++).padStart(3,'0'),...dados,origem:null});
+    else d.itens.push({id:gerarIdUnico('INV'),...dados,origem:null});
   },'Todas as informações do item foram salvas')){invEditItem=null;render();}
 }
 function invExcluirItem(id){
@@ -1632,7 +1792,7 @@ function invSalvarCentro(){
   const nome=document.getElementById('inv-cc-nome').value.trim(),codigo=document.getElementById('inv-cc-codigo').value.trim(),responsavel=document.getElementById('inv-cc-responsavel').value.trim();
   if(!nome){toast('Informe o nome do centro de custo');return;}
   const editar=invEditCentro;
-  if(atualizarEstado(n=>{const d=n.inventario;if(codigo && d.centros.some(c=>c.codigo===codigo && !mesmoId(c.id,editar)))throw Error('Já existe um centro com este código');if(editar!==null){const c=d.centros.find(c=>mesmoId(c.id,editar));if(!c)throw Error('Centro não encontrado');Object.assign(c,{nome,codigo,responsavel});}else d.centros.push({id:'ICC-'+d.proximoCentro++,nome,codigo,responsavel,ativo:true});},'Centro de custo salvo')){invEditCentro=null;render();}
+  if(atualizarEstado(n=>{const d=n.inventario;if(codigo && d.centros.some(c=>c.codigo===codigo && !mesmoId(c.id,editar)))throw Error('Já existe um centro com este código');if(editar!==null){const c=d.centros.find(c=>mesmoId(c.id,editar));if(!c)throw Error('Centro não encontrado');Object.assign(c,{nome,codigo,responsavel});}else d.centros.push({id:gerarIdUnico('ICC'),nome,codigo,responsavel,ativo:true});},'Centro de custo salvo')){invEditCentro=null;render();}
 }
 function invAlternarCentro(id){atualizarEstado(n=>{const c=n.inventario.centros.find(c=>mesmoId(c.id,id));if(!c)throw Error('Centro não encontrado');c.ativo=!c.ativo;},'Status do centro atualizado');}
 function invExcluirCentro(id){pedirExclusao('Excluir este centro de custo sem movimentações?',()=>atualizarEstado(n=>{if(n.inventario.movimentacoes.some(m=>mesmoId(m.centroId,id)))throw Error('Desative o centro para manter seu histórico');n.inventario.centros=n.inventario.centros.filter(c=>!mesmoId(c.id,id));},'Centro excluído'));}
