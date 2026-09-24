@@ -636,7 +636,7 @@ function renderAdministracao(){
     const proprio=u.id===atual;
     const por=responsavelAlteracaoUsuario(u.updated_by);
     return `<tr>
-      <td><input class="usuario-nome" id="usr-nome-${u.id}" value="${escapeHtml(u.nome||'')}" placeholder="Nome do usuário"><div class="muted">${escapeHtml(u.email||'Sem e-mail')}${proprio?'<span class="usuario-atual">Você</span>':''}</div></td>
+      <td><input class="usuario-nome" id="usr-nome-${u.id}" value="${escapeHtml(u.nome||'')}" placeholder="Nome do usuário">${proprio?'<span class="usuario-atual">Você</span>':''}</td>
       <td><select id="usr-papel-${u.id}">
         <option value="admin" ${u.papel==='admin'?'selected':''}>Administrador</option>
         <option value="operador" ${u.papel==='operador'?'selected':''}>Operador</option>
