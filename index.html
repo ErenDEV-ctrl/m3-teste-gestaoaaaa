@@ -58,6 +58,7 @@ main{max-width:1320px; margin:0 auto; padding:1.2rem; padding-bottom:3rem;}
 .financeiro-chip{display:inline-flex;align-items:center;padding:.12rem .48rem;border-radius:999px;border:1px solid currentColor;font-size:.82rem;font-weight:400;line-height:1.25;background:transparent;}
 .financeiro-chip.economia{color:var(--ok);}
 .financeiro-chip.sobrecusto{color:var(--danger);}
+.financeiro-chip.neutro{color:var(--muted);}
 section{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; margin-bottom:1rem;}
 h2{font-size:1.02rem; margin:0 0 .7rem; color:var(--accent);}
 .overflow{overflow-x:auto;}
@@ -360,12 +361,13 @@ function resumoProjeto(itensProjeto, lancamentos){
   const cotaTotal = itensProjeto.reduce((a,ip)=>a+Number(ip.cota),0);
   const saldoTotal = itensProjeto.reduce((a,ip)=>a+Number(ip.saldo),0);
   const pctConsumo = cotaTotal===0?0:Math.max(0,Math.min(1,1-(saldoTotal/cotaTotal)));
-  const economia = lancamentos.filter(l=>l.variacao>0).reduce((a,l)=>a+l.variacao,0);
-  const perda = lancamentos.filter(l=>l.variacao<0).reduce((a,l)=>a+Math.abs(l.variacao),0);
+  const economia = lancamentos.filter(l=>l.variacao>0).reduce((a,l)=>a+Number(l.variacao),0);
+  const perda = lancamentos.filter(l=>l.variacao<0).reduce((a,l)=>a+Math.abs(Number(l.variacao)),0);
+  const diferenca = economia - perda;
   const temNegativo = itensProjeto.some(ip=>ip.saldo<0);
   const temZerado = itensProjeto.some(ip=>ip.saldo===0);
   const temAlertaPreco = lancamentos.some(l=>excessoLancamento(l)>0);
-  return { saldoFinanceiro, pctConsumo, economia, perda, temNegativo, temZerado, temAlertaPreco };
+  return { saldoFinanceiro, pctConsumo, economia, perda, diferenca, temNegativo, temZerado, temAlertaPreco };
 }
 
 // ---------- ESTADO ----------
@@ -1132,6 +1134,11 @@ function opcoesDuracaoUnidade(selecionada){
   return DURACAO_UNIDADES.map(u=>`<option value="${u}" ${u===selecionada?'selected':''}>${u}</option>`).join('');
 }
 function fmt(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
+function fmtAssinado(n){
+  const valor=Number(n)||0;
+  const sinal=valor<0?'-':'';
+  return sinal+'R$ '+Math.abs(valor).toFixed(2).replace('.',',');
+}
 
 function generateProjetoId(){
   const usadas = state.projetos.map(p=>p.id);
@@ -1530,11 +1537,13 @@ function renderProjeto(p){
 
   const linhasItens = p.itens.map(original=>{
     const it={...original,saldo:saldoItemContrato(p.id,original)};
-    const acima = lp.some(l=>String(l.itemId)===String(it.itemId) && excessoLancamento(l)>0);
+    const sobrecustoItem = lp
+      .filter(l=>String(l.itemId)===String(it.itemId))
+      .reduce((total,l)=>total+excessoLancamento(l),0);
     const status=[];
     if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
     else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
-    if(acima) status.push('<span class="status-contexto atencao">Preço acima do previsto</span>');
+    if(sobrecustoItem>0) status.push('<span class="status-contexto critico">'+fmtAssinado(-sobrecustoItem)+'</span>');
     if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
     const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
     return `<tr>
@@ -1564,6 +1573,7 @@ function renderProjeto(p){
     <p>Saldo financeiro do inventário: <span class="financeiro-valor">${fmt(r.saldoFinanceiro)}</span></p>
     <p>Economia acumulada: <span class="financeiro-chip economia">${fmt(r.economia)}</span></p>
     <p>Sobrecusto acumulado: <span class="financeiro-chip sobrecusto">${fmt(r.perda)}</span></p>
+    <p>Diferença acumulada: <span class="financeiro-chip ${r.diferenca<0?'sobrecusto':r.diferenca>0?'economia':'neutro'}">${fmtAssinado(r.diferenca)}</span></p>
   </section>
   </div>
 
