@@ -1539,15 +1539,18 @@ function renderProjeto(p){
 
   const linhasItens = p.itens.map(original=>{
     const it={...original,saldo:saldoItemContrato(p.id,original)};
-    const sobrecustoPrecoItem = lp
-      .filter(l=>String(l.itemId)===String(it.itemId))
-      .reduce((total,l)=>total+excessoLancamento(l),0);
+    const movimentosItem = lp.filter(l=>String(l.itemId)===String(it.itemId));
+    const sobrecustoPrecoItem = movimentosItem.reduce((total,l)=>total+excessoLancamento(l),0);
+    const economiaItem = movimentosItem
+      .filter(l=>Number(l.variacao)>0)
+      .reduce((total,l)=>total+Number(l.variacao),0);
     const deficitFinanceiroItem = Number(it.saldo)<0 ? Math.abs(Number(it.saldo))*Number(it.precoLicitado) : 0;
     const sobrecustoItem = sobrecustoPrecoItem + deficitFinanceiroItem;
     const status=[];
     if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
     else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
     if(sobrecustoItem>0) status.push('<span class="status-contexto critico">'+fmtAssinado(-sobrecustoItem)+'</span>');
+    else if(Number(it.saldo)>0 && economiaItem>0) status.push('<span class="status-contexto ok">'+fmtAssinado(economiaItem)+'</span>');
     if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
     const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
     return `<tr>
