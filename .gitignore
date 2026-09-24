@@ -1,0 +1,18 @@
+# Credenciais e variáveis locais
+.env
+.env.*
+!.env.example
+
+# Backups/dumps do banco
+*.sql
+*.dump
+*.backup
+*.bak
+backups/
+db-backups/
+
+# Arquivos temporários
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
