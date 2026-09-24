@@ -355,20 +355,33 @@ function previsualizarCota(projetoId,itemId,campo){
   alvo.value=saldo;alvo.classList.toggle('saldo-negativo',saldo<0);
 }
 
+function resumoFinanceiroItem(item,lancamentos){
+  const saldo=saldoContratual(item,lancamentos);
+  const preco=Number(item.precoLicitado)||0;
+  const economiaPreco=lancamentos.filter(l=>Number(l.variacao)>0).reduce((a,l)=>a+Number(l.variacao),0);
+  const sobrecustoPreco=lancamentos.filter(l=>Number(l.variacao)<0).reduce((a,l)=>a+Math.abs(Number(l.variacao)),0);
+  const deficitFinanceiro=saldo<0?Math.abs(saldo)*preco:0;
+  const sobrecusto=sobrecustoPreco+deficitFinanceiro;
+  const resultado=economiaPreco-sobrecusto;
+  return {saldo,economiaPreco,sobrecustoPreco,deficitFinanceiro,sobrecusto,resultado};
+}
 function resumoProjeto(itensProjeto, lancamentos){
-  itensProjeto=itensProjeto.map(it=>({...it,saldo:saldoContratual(it,lancamentos)}));
-  const saldoFinanceiro = itensProjeto.reduce((a,ip)=>a+ip.saldo*ip.precoLicitado,0);
+  itensProjeto=itensProjeto.map(it=>{
+    const financeiro=resumoFinanceiroItem(it,lancamentos.filter(l=>mesmoId(l.itemId,it.itemId)));
+    return {...it,saldo:financeiro.saldo,_financeiro:financeiro};
+  });
+  const saldoFinanceiro = itensProjeto.reduce((a,ip)=>a+Number(ip.saldo)*Number(ip.precoLicitado),0);
   const cotaTotal = itensProjeto.reduce((a,ip)=>a+Number(ip.cota),0);
   const saldoTotal = itensProjeto.reduce((a,ip)=>a+Number(ip.saldo),0);
   const pctConsumo = cotaTotal===0?0:Math.max(0,Math.min(1,1-(saldoTotal/cotaTotal)));
-  const economia = lancamentos.filter(l=>l.variacao>0).reduce((a,l)=>a+Number(l.variacao),0);
-  const sobrecustoPreco = lancamentos.filter(l=>l.variacao<0).reduce((a,l)=>a+Math.abs(Number(l.variacao)),0);
-  const deficitFinanceiro = Math.max(0,-saldoFinanceiro);
+  const economia = itensProjeto.reduce((a,ip)=>a+ip._financeiro.economiaPreco,0);
+  const sobrecustoPreco = itensProjeto.reduce((a,ip)=>a+ip._financeiro.sobrecustoPreco,0);
+  const deficitFinanceiro = itensProjeto.reduce((a,ip)=>a+ip._financeiro.deficitFinanceiro,0);
   const perda = sobrecustoPreco + deficitFinanceiro;
   const diferenca = economia - perda;
   const temNegativo = itensProjeto.some(ip=>ip.saldo<0);
   const temZerado = itensProjeto.some(ip=>ip.saldo===0);
-  const temAlertaPreco = lancamentos.some(l=>excessoLancamento(l)>0);
+  const temAlertaPreco = itensProjeto.some(ip=>ip._financeiro.sobrecustoPreco>0);
   return { saldoFinanceiro, pctConsumo, economia, perda, diferenca, sobrecustoPreco, deficitFinanceiro, temNegativo, temZerado, temAlertaPreco };
 }
 
@@ -1138,7 +1151,7 @@ function opcoesDuracaoUnidade(selecionada){
 function fmt(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 function fmtAssinado(n){
   const valor=Number(n)||0;
-  const sinal=valor<0?'-':'';
+  const sinal=valor<0?'-':valor>0?'+':'';
   return sinal+'R$ '+Math.abs(valor).toFixed(2).replace('.',',');
 }
 
@@ -1538,19 +1551,18 @@ function renderProjeto(p){
   const contratoVinculado = state.contratos.find(c=>mesmoId(c.id,p.contratoId));
 
   const linhasItens = p.itens.map(original=>{
-    const it={...original,saldo:saldoItemContrato(p.id,original)};
-    const movimentosItem = lp.filter(l=>String(l.itemId)===String(it.itemId));
-    const sobrecustoPrecoItem = movimentosItem.reduce((total,l)=>total+excessoLancamento(l),0);
-    const economiaItem = movimentosItem
-      .filter(l=>Number(l.variacao)>0)
-      .reduce((total,l)=>total+Number(l.variacao),0);
-    const deficitFinanceiroItem = Number(it.saldo)<0 ? Math.abs(Number(it.saldo))*Number(it.precoLicitado) : 0;
-    const sobrecustoItem = sobrecustoPrecoItem + deficitFinanceiroItem;
+    const movimentosItem = lp.filter(l=>String(l.itemId)===String(original.itemId));
+    const financeiroItem = resumoFinanceiroItem(original,movimentosItem);
+    const it={...original,saldo:financeiroItem.saldo};
     const status=[];
     if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
     else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
-    if(sobrecustoItem>0) status.push('<span class="status-contexto critico">'+fmtAssinado(-sobrecustoItem)+'</span>');
-    else if(Number(it.saldo)>0 && economiaItem>0) status.push('<span class="status-contexto ok">'+fmtAssinado(economiaItem)+'</span>');
+    if(financeiroItem.resultado<0){
+      status.push('<span class="status-contexto critico">'+fmtAssinado(financeiroItem.resultado)+'</span>');
+    }else if(financeiroItem.resultado>0){
+      if(Number(it.saldo)>0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
+      status.push('<span class="status-contexto ok">'+fmtAssinado(financeiroItem.resultado)+'</span>');
+    }
     if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
     const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
     return `<tr>
