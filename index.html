@@ -44,6 +44,12 @@ main{max-width:1320px; margin:0 auto; padding:1.2rem; padding-bottom:3rem;}
 .badge-ok{background:var(--ok-bg); color:var(--ok);}
 .badge-danger{background:var(--danger-bg); color:var(--danger);}
 .badge-crit{background:var(--crit-bg); color:var(--crit);}
+.status-stack{display:flex;flex-direction:column;align-items:flex-start;gap:.25rem;}
+.status-contexto{display:inline-flex;align-items:center;gap:.38rem;font-size:.74rem;font-weight:600;line-height:1.2;color:var(--muted);}
+.status-contexto::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto;}
+.status-contexto.atencao{color:var(--accent-2);}
+.status-contexto.critico{color:var(--danger);}
+.status-contexto.neutro{color:var(--muted);}
 section{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; margin-bottom:1rem;}
 h2{font-size:1.02rem; margin:0 0 .7rem; color:var(--accent);}
 .overflow{overflow-x:auto;}
@@ -1517,8 +1523,11 @@ function renderProjeto(p){
   const linhasItens = p.itens.map(original=>{
     const it={...original,saldo:saldoItemContrato(p.id,original)};
     const acima = lp.some(l=>String(l.itemId)===String(it.itemId) && excessoLancamento(l)>0);
-    const alerta = (Number(it.saldo)<0 ? '<span class="badge badge-crit">Saldo negativo: '+invNumero(it.saldo)+'</span> ' : Number(it.saldo)===0 ? '<span class="badge badge-crit">Saldo zerado</span> ' : '') +
-      (acima ? '<span class="badge badge-danger">⚠ Preço acima do contrato</span>' : it.saldo>0 ? '<span class="badge badge-ok">Normal</span>' : '');
+    const status=[];
+    if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
+    else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
+    if(acima) status.push('<span class="status-contexto atencao">Preço acima do previsto</span>');
+    const alerta = status.length ? '<div class="status-stack" role="status">'+status.join('')+'</div>' : '';
     return `<tr>
       <td><input aria-label="Nome do item" value="${escapeHtml(it.nome)}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'nome',this.value)"></td>
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
@@ -1541,13 +1550,11 @@ function renderProjeto(p){
       ${contratoVinculado?`<div class="field">Vigência do contrato<div class="duracao-editor"><input type="number" min="1" step="1" value="${contratoVinculado.vigenciaValor}" onchange="editContrato(${arg(contratoVinculado.id)},'vigenciaValor',this.value)"><select onchange="editContrato(${arg(contratoVinculado.id)},'vigenciaUnidade',this.value)">${opcoesDuracaoUnidade(contratoVinculado.vigenciaUnidade)}</select></div></div>`:'<div class="field">Vigência do contrato<span class="muted">Sem contrato vinculado</span></div>'}
     </div>
   </section>
-  <section class="${(r.temAlertaPreco || r.temNegativo || r.temZerado)?'indicador-alerta':''}"><h2>Indicadores Financeiros</h2>
-    ${r.temNegativo?'<div class="alerta-preco" role="status">⚠ Saldo negativo: há item com saldo abaixo de zero.</div>':r.temZerado?'<div class="alerta-preco" role="status">⚠ Saldo zerado: há item com saldo exatamente zero.</div>':''}
+  <section><h2>Indicadores Financeiros</h2>
     <p>Valor previsto do inventário: <b>${fmt(p.itens.reduce((total,it)=>total+Number(it.cota)*Number(it.precoLicitado),0))}</b></p>
     <p>Saldo financeiro do inventário: <b>${fmt(r.saldoFinanceiro)}</b></p>
-    <p>Economia acumulada: <span class="badge badge-ok">${fmt(r.economia)}</span></p>
-    <p>Sobrecusto acumulado: <span class="badge badge-danger">${fmt(r.perda)}</span></p>
-    ${r.temAlertaPreco?`<div class="alerta-preco" role="status">⚠ Há itens movimentados acima do preço previsto em contrato. Consulte os valores no histórico da aba Movimentações.</div>`:'<span class="badge badge-ok">Sem preços acima do previsto</span>'}
+    <p>Economia acumulada: <b>${fmt(r.economia)}</b></p>
+    <p>Sobrecusto acumulado: <b>${fmt(r.perda)}</b></p>
   </section>
   </div>
 
