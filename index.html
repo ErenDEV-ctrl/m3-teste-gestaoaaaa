@@ -180,7 +180,23 @@ body:not(.autenticado) header,body:not(.autenticado) main{display:none;}
 .admin-acoes{display:flex;gap:.3rem;align-items:center;justify-content:center;flex-wrap:wrap;}
 .admin-acoes .action{padding:.38rem .55rem;font-size:.72rem;}
 .admin-nota{padding:.65rem .8rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.78rem;color:var(--muted);margin-top:.8rem;}
+.perm-panel{padding:.72rem .85rem;}
+.perm-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem;min-height:34px;}
+.perm-title{font-size:.9rem;font-weight:750;margin:0;}
+.perm-toggle{background:transparent;border:0;color:var(--muted);padding:.25rem .35rem;cursor:pointer;font-size:.75rem;}
+.perm-toggle:hover{color:var(--text);}
+.perm-select-row{display:flex;align-items:end;gap:.55rem;margin-top:.7rem;}
+.perm-select-row .field{margin:0;max-width:360px;min-width:250px;}
+.perm-select-row select{height:2.15rem;padding:.32rem .45rem;font-size:.76rem;}
+.perm-grid{margin-top:.65rem;border-top:1px solid var(--border);padding-top:.55rem;}
+.perm-grid table{width:100%;table-layout:fixed;}
+.perm-grid th,.perm-grid td{padding:.38rem .32rem;font-size:.72rem;}
+.perm-grid th{color:var(--muted);font-weight:650;}
+.perm-grid input[type="checkbox"]{width:14px;height:14px;min-width:14px;}
+.perm-actions{display:flex;justify-content:flex-end;margin-top:.55rem;}
+.perm-actions .action{padding:.38rem .65rem;font-size:.72rem;}
 @media(max-width:1050px){.usuarios-tabela{min-width:940px}.admin-usuarios-wrap{overflow:auto;}}
+@media(max-width:620px){.perm-select-row{align-items:stretch;flex-direction:column}.perm-select-row .field{max-width:none;min-width:0;}}
 @media(max-width:720px){.header-top{align-items:flex-start;flex-direction:column}.sessao-info{justify-content:flex-start}.login-card{padding:1.2rem 1rem 1rem;}.login-brand img{width:160px;max-width:58%;border-radius:16px;}}
 
 .saldo-negativo { color: #b91c1c !important; font-weight: 700; }
@@ -536,55 +552,45 @@ function selecionarUsuarioPermissoes(id){
 }
 function renderPermissoesAdmin(){
   const operadores=(usuariosAdmin||[]).filter(u=>u.papel==='operador'&&u.ativo!==false);
-  if(!operadores.length)return `<section>
-    <div class="admin-toolbar" style="margin:0">
-      <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Nenhum operador ativo cadastrado.</div></div>
-    </div>
-  </section>`;
+  if(!operadores.length)return `<section class="perm-panel"><div class="perm-head"><h2 class="perm-title">Permissões por aba</h2><span class="muted">Sem operadores ativos</span></div></section>`;
 
   if(!painelPermissoesAberto){
-    return `<section>
-      <div class="admin-toolbar" style="margin:0">
-        <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Configure acessos específicos de cada operador quando necessário.</div></div>
-        <button class="action" onclick="alternarPainelPermissoes()">Gerenciar permissões</button>
+    return `<section class="perm-panel">
+      <div class="perm-head">
+        <h2 class="perm-title">Permissões por aba</h2>
+        <button class="perm-toggle" onclick="alternarPainelPermissoes()">Configurar ▾</button>
       </div>
     </section>`;
   }
 
   const selecionado=operadores.find(u=>u.id===usuarioPermissoesSelecionado)||null;
-  const opcoes=operadores.map(u=>`<option value="${escapeHtml(u.id)}" ${selecionado?.id===u.id?'selected':''}>${escapeHtml(u.nome||u.email||'Operador')} — ${escapeHtml(u.email||'')}</option>`).join('');
+  const opcoes=operadores.map(u=>`<option value="${escapeHtml(u.id)}" ${selecionado?.id===u.id?'selected':''}>${escapeHtml(u.nome||u.email||'Operador')}</option>`).join('');
 
-  let editor=`<div class="admin-nota" style="margin-top:1rem">
-    <div class="muted">Selecione um operador para visualizar e alterar as permissões por aba.</div>
-  </div>`;
-
+  let editor='';
   if(selecionado){
     const linhas=MODULOS_PERMISSAO.map(([modulo,label])=>`<tr>
       <td><b>${escapeHtml(label)}</b></td>
       ${ACOES_PERMISSAO.map(acao=>`<td style="text-align:center"><input type="checkbox" id="perm-${selecionado.id}-${modulo}-${acao}" ${permissaoAdminValor(selecionado.id,modulo,acao)?'checked':''}></td>`).join('')}
     </tr>`).join('');
-    editor=`<div class="admin-nota" style="margin-top:1rem">
-      <div class="admin-toolbar" style="margin-top:0">
-        <div><b>${escapeHtml(selecionado.nome||selecionado.email||'Operador')}</b><div class="muted">${escapeHtml(selecionado.email||'')}</div></div>
-        <button class="action" onclick="salvarPermissoesAdmin('${selecionado.id}')">Salvar permissões</button>
-      </div>
-      <div class="overflow"><table class="usuarios-tabela">
+    editor=`<div class="perm-grid">
+      <table>
         <colgroup><col style="width:32%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"></colgroup>
-        <thead><tr><th>Aba</th><th>Visualizar</th><th>Inserir</th><th>Editar</th><th>Excluir</th></tr></thead>
+        <thead><tr><th>Aba</th><th>Ver</th><th>Inserir</th><th>Editar</th><th>Excluir</th></tr></thead>
         <tbody>${linhas}</tbody>
-      </table></div>
+      </table>
+      <div class="perm-actions"><button class="action" onclick="salvarPermissoesAdmin('${selecionado.id}')">Salvar</button></div>
     </div>`;
   }
 
-  return `<section>
-    <div class="admin-toolbar" style="margin-top:0">
-      <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Escolha um operador e configure somente os acessos necessários.</div></div>
-      <button class="icon" onclick="alternarPainelPermissoes()">Minimizar</button>
+  return `<section class="perm-panel">
+    <div class="perm-head">
+      <h2 class="perm-title">Permissões por aba</h2>
+      <button class="perm-toggle" onclick="alternarPainelPermissoes()">Fechar ×</button>
     </div>
-    <div class="row">
-      <label class="field" style="min-width:280px;max-width:460px">Operador
+    <div class="perm-select-row">
+      <label class="field">Operador
         <select onchange="selecionarUsuarioPermissoes(this.value)">
-          <option value="">Selecione um usuário</option>
+          <option value="">Selecionar</option>
           ${opcoes}
         </select>
       </label>
