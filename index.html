@@ -436,7 +436,7 @@ async function sair(){
   if(canalRealtime){await supabaseClient.removeChannel(canalRealtime);canalRealtime=null;}
   await supabaseClient.auth.signOut();
   sessaoAtual=null;perfilAtual=null;permissoesAtual={};nuvemPronta=false;
-  usuariosAdmin=[];permissoesAdmin=[];usuariosAdminCarregados=false;exibirLogin();
+  usuariosAdmin=[];permissoesAdmin=[];painelPermissoesAberto=false;usuarioPermissoesSelecionado='';usuariosAdminCarregados=false;exibirLogin();
 }
 async function carregarPerfil(){
   const uid=sessaoAtual?.user?.id; if(!uid)throw new Error('Sessão inválida');
@@ -465,6 +465,8 @@ const MODULOS_PERMISSAO=[
 const ACOES_PERMISSAO=['visualizar','inserir','editar','excluir'];
 let usuariosAdmin=[];
 let permissoesAdmin=[];
+let painelPermissoesAberto=false;
+let usuarioPermissoesSelecionado='';
 let usuariosAdminCarregados=false;
 let usuariosAdminCarregando=false;
 function formatarDataHora(valor){
@@ -523,20 +525,72 @@ async function carregarUsuariosAdmin({renderizar=true}={}){
     return [];
   }finally{usuariosAdminCarregando=false;}
 }
+function alternarPainelPermissoes(){
+  painelPermissoesAberto=!painelPermissoesAberto;
+  if(!painelPermissoesAberto)usuarioPermissoesSelecionado='';
+  render();
+}
+function selecionarUsuarioPermissoes(id){
+  usuarioPermissoesSelecionado=id||'';
+  render();
+}
 function renderPermissoesAdmin(){
-  const operadores=(usuariosAdmin||[]).filter(u=>u.papel==='operador');
-  if(!operadores.length)return '<section><h2>Permissões por aba</h2><p class="muted">Nenhum operador cadastrado.</p></section>';
-  const blocos=operadores.map(u=>{
+  const operadores=(usuariosAdmin||[]).filter(u=>u.papel==='operador'&&u.ativo!==false);
+  if(!operadores.length)return `<section>
+    <div class="admin-toolbar" style="margin:0">
+      <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Nenhum operador ativo cadastrado.</div></div>
+    </div>
+  </section>`;
+
+  if(!painelPermissoesAberto){
+    return `<section>
+      <div class="admin-toolbar" style="margin:0">
+        <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Configure acessos específicos de cada operador quando necessário.</div></div>
+        <button class="action" onclick="alternarPainelPermissoes()">Gerenciar permissões</button>
+      </div>
+    </section>`;
+  }
+
+  const selecionado=operadores.find(u=>u.id===usuarioPermissoesSelecionado)||null;
+  const opcoes=operadores.map(u=>`<option value="${escapeHtml(u.id)}" ${selecionado?.id===u.id?'selected':''}>${escapeHtml(u.nome||u.email||'Operador')} — ${escapeHtml(u.email||'')}</option>`).join('');
+
+  let editor=`<div class="admin-nota" style="margin-top:1rem">
+    <div class="muted">Selecione um operador para visualizar e alterar as permissões por aba.</div>
+  </div>`;
+
+  if(selecionado){
     const linhas=MODULOS_PERMISSAO.map(([modulo,label])=>`<tr>
       <td><b>${escapeHtml(label)}</b></td>
-      ${ACOES_PERMISSAO.map(acao=>`<td style="text-align:center"><input type="checkbox" id="perm-${u.id}-${modulo}-${acao}" ${permissaoAdminValor(u.id,modulo,acao)?'checked':''}></td>`).join('')}
+      ${ACOES_PERMISSAO.map(acao=>`<td style="text-align:center"><input type="checkbox" id="perm-${selecionado.id}-${modulo}-${acao}" ${permissaoAdminValor(selecionado.id,modulo,acao)?'checked':''}></td>`).join('')}
     </tr>`).join('');
-    return `<div class="admin-nota" style="margin-bottom:1rem">
-      <div class="admin-toolbar"><div><b>${escapeHtml(u.nome||u.email||'Operador')}</b><div class="muted">${escapeHtml(u.email||'')}</div></div><button class="action" onclick="salvarPermissoesAdmin('${u.id}')">Salvar permissões</button></div>
-      <div class="overflow"><table class="usuarios-tabela"><thead><tr><th>Aba</th><th>Visualizar</th><th>Inserir</th><th>Editar</th><th>Excluir</th></tr></thead><tbody>${linhas}</tbody></table></div>
+    editor=`<div class="admin-nota" style="margin-top:1rem">
+      <div class="admin-toolbar" style="margin-top:0">
+        <div><b>${escapeHtml(selecionado.nome||selecionado.email||'Operador')}</b><div class="muted">${escapeHtml(selecionado.email||'')}</div></div>
+        <button class="action" onclick="salvarPermissoesAdmin('${selecionado.id}')">Salvar permissões</button>
+      </div>
+      <div class="overflow"><table class="usuarios-tabela">
+        <colgroup><col style="width:32%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"></colgroup>
+        <thead><tr><th>Aba</th><th>Visualizar</th><th>Inserir</th><th>Editar</th><th>Excluir</th></tr></thead>
+        <tbody>${linhas}</tbody>
+      </table></div>
     </div>`;
-  }).join('');
-  return `<section><h2>Permissões por aba</h2><p class="muted">As permissões abaixo valem para Operadores. Administradores têm acesso total; Consulta permanece somente leitura.</p>${blocos}</section>`;
+  }
+
+  return `<section>
+    <div class="admin-toolbar" style="margin-top:0">
+      <div><h2 style="margin:0">Permissões por aba</h2><div class="muted">Escolha um operador e configure somente os acessos necessários.</div></div>
+      <button class="icon" onclick="alternarPainelPermissoes()">Minimizar</button>
+    </div>
+    <div class="row">
+      <label class="field" style="min-width:280px;max-width:460px">Operador
+        <select onchange="selecionarUsuarioPermissoes(this.value)">
+          <option value="">Selecione um usuário</option>
+          ${opcoes}
+        </select>
+      </label>
+    </div>
+    ${editor}
+  </section>`;
 }
 function renderAdministracao(){
   if(!podeAdministrar())return `<section><h2>Acesso restrito</h2><p class="muted">Somente administradores podem gerenciar usuários.</p></section>`;
@@ -615,8 +669,11 @@ async function salvarPermissoesAdmin(id){
   });
   const {error}=await supabaseClient.from('permissoes_modulo').upsert(rows,{onConflict:'usuario_id,modulo'});
   if(error){console.error(error);toast('Não foi possível salvar as permissões.');return;}
+  painelPermissoesAberto=false;
+  usuarioPermissoesSelecionado='';
+  await carregarUsuariosAdmin({renderizar:false});
+  render();
   toast('Permissões atualizadas com sucesso.');
-  await carregarUsuariosAdmin({renderizar:true});
 }
 async function processarMudancaPerfilRealtime(payload){
   const id=payload?.new?.id||payload?.old?.id;
