@@ -362,12 +362,14 @@ function resumoProjeto(itensProjeto, lancamentos){
   const saldoTotal = itensProjeto.reduce((a,ip)=>a+Number(ip.saldo),0);
   const pctConsumo = cotaTotal===0?0:Math.max(0,Math.min(1,1-(saldoTotal/cotaTotal)));
   const economia = lancamentos.filter(l=>l.variacao>0).reduce((a,l)=>a+Number(l.variacao),0);
-  const perda = lancamentos.filter(l=>l.variacao<0).reduce((a,l)=>a+Math.abs(Number(l.variacao)),0);
+  const sobrecustoPreco = lancamentos.filter(l=>l.variacao<0).reduce((a,l)=>a+Math.abs(Number(l.variacao)),0);
+  const deficitFinanceiro = Math.max(0,-saldoFinanceiro);
+  const perda = sobrecustoPreco + deficitFinanceiro;
   const diferenca = economia - perda;
   const temNegativo = itensProjeto.some(ip=>ip.saldo<0);
   const temZerado = itensProjeto.some(ip=>ip.saldo===0);
   const temAlertaPreco = lancamentos.some(l=>excessoLancamento(l)>0);
-  return { saldoFinanceiro, pctConsumo, economia, perda, diferenca, temNegativo, temZerado, temAlertaPreco };
+  return { saldoFinanceiro, pctConsumo, economia, perda, diferenca, sobrecustoPreco, deficitFinanceiro, temNegativo, temZerado, temAlertaPreco };
 }
 
 // ---------- ESTADO ----------
@@ -1537,9 +1539,11 @@ function renderProjeto(p){
 
   const linhasItens = p.itens.map(original=>{
     const it={...original,saldo:saldoItemContrato(p.id,original)};
-    const sobrecustoItem = lp
+    const sobrecustoPrecoItem = lp
       .filter(l=>String(l.itemId)===String(it.itemId))
       .reduce((total,l)=>total+excessoLancamento(l),0);
+    const deficitFinanceiroItem = Number(it.saldo)<0 ? Math.abs(Number(it.saldo))*Number(it.precoLicitado) : 0;
+    const sobrecustoItem = sobrecustoPrecoItem + deficitFinanceiroItem;
     const status=[];
     if(Number(it.saldo)<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(it.saldo)+'</span>');
     else if(Number(it.saldo)===0) status.push('<span class="status-contexto neutro">Saldo zerado</span>');
