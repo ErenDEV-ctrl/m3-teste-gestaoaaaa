@@ -834,7 +834,7 @@ function chavesItensAfetados(movDiff){
   return s;
 }
 async function sincronizarDiferencas(base,novo){
-  definirStatusNuvem('sync','Sincronizando...');
+  definirStatusNuvem('sync');
   const movG=diffMovimentos(linhasGdcLancamentos(base),linhasGdcLancamentos(novo));
   const movI=diffMovimentos(linhasInvMov(base),linhasInvMov(novo));
   const contratos=diffRows(linhasGdcContratos(base),linhasGdcContratos(novo),r=>r.id);
@@ -871,7 +871,7 @@ async function sincronizarDiferencas(base,novo){
   await apagarLinhas('gdc_contratos',contratos.deletes,['id']);
   await apagarLinhas('inv_centros_custo',invCentros.deletes,['id']);
   await apagarLinhas('inv_itens',invItens.deletes,['id']);
-  definirStatusNuvem('','Nuvem conectada');
+  definirStatusNuvem('');
 }
 function persist(novoEstado=state){
   if(!sessaoAtual||!nuvemPronta){toast('Sem conexão de escrita com a nuvem. Nenhuma alteração foi salva.');return false;}
@@ -942,12 +942,12 @@ async function bootstrapNuvem(estadoOrigem){
   definirStatusNuvem('','Migração concluída');
 }
 async function carregarEstadoDaNuvem({silencioso=false,renderizar=true}={}){
-  if(!silencioso)definirStatusNuvem('sync','Carregando nuvem...');
+  if(!silencioso)definirStatusNuvem('sync');
   let dados=await consultarNuvem();
   const total=dados.contratos.length+dados.centros.length+dados.itens.length+dados.lancamentos.length+dados.invItens.length+dados.invCentros.length+dados.invMov.length;
   if(total===0){await bootstrapNuvem(estadoLocalInicial);dados=await consultarNuvem();}
   state=montarEstadoNuvem(dados);estadoEnfileirado=clonar(state);cacheLocal(state);nuvemPronta=true;
-  definirStatusNuvem('','Nuvem conectada');if(renderizar)render();return state;
+  definirStatusNuvem('');if(renderizar)render();return state;
 }
 function programarRecargaRealtime(){
   if(gravacoesPendentes>0)return;clearTimeout(timerRealtime);timerRealtime=setTimeout(()=>{
@@ -963,8 +963,8 @@ async function assinarRealtime(){
   ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'perfis'},payload=>{processarMudancaPerfilRealtime(payload).catch(console.error);});
   ch=ch.on('postgres_changes',{event:'*',schema:'public',table:'permissoes_modulo'},payload=>{processarMudancaPermissaoRealtime(payload).catch(console.error);});
   canalRealtime=ch.subscribe(status=>{
-    if(status==='SUBSCRIBED')definirStatusNuvem('','Tempo real ativo');
-    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')definirStatusNuvem('offline','Tempo real reconectando');
+    if(status==='SUBSCRIBED')definirStatusNuvem('');
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')definirStatusNuvem('offline');
   });
 }
 async function iniciarSessao(session){
