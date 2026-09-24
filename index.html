@@ -54,7 +54,8 @@ main{max-width:1320px; margin:0 auto; padding:1.2rem; padding-bottom:3rem;}
 .mov-status-preview{margin-top:.65rem;min-height:1rem;}
 .mov-acoes{display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap;white-space:nowrap;}
 .mov-acoes .action,.mov-acoes .icon{flex:0 0 auto;}
-.financeiro-chip{display:inline-flex;align-items:center;padding:.12rem .48rem;border-radius:999px;border:1px solid currentColor;font-weight:700;line-height:1.25;background:transparent;}
+.financeiro-valor{font-size:.82rem;font-weight:400;}
+.financeiro-chip{display:inline-flex;align-items:center;padding:.12rem .48rem;border-radius:999px;border:1px solid currentColor;font-size:.82rem;font-weight:400;line-height:1.25;background:transparent;}
 .financeiro-chip.economia{color:var(--ok);}
 .financeiro-chip.sobrecusto{color:var(--danger);}
 section{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; margin-bottom:1rem;}
@@ -1550,7 +1551,7 @@ function renderProjeto(p){
   return `
   <div class="contrato-resumo">
   <section>
-    ${renderIdentidade(contratoVinculado?.numero || p.nome)}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
+    ${renderIdentidade(String(p.nome || '').trim() || contratoVinculado?.numero || 'Contrato')}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
     <div class="row">
       <div class="field">Nome<input value="${escapeHtml(p.nome)}" onchange="editProjeto(${arg(p.id)},'nome',this.value)"></div>
       <div class="field">Gestor<input value="${escapeHtml(p.gestor)}" onchange="editProjeto(${arg(p.id)},'gestor',this.value)"></div>
@@ -1559,8 +1560,8 @@ function renderProjeto(p){
     </div>
   </section>
   <section><h2>Indicadores Financeiros</h2>
-    <p>Valor previsto do inventário: <b>${fmt(p.itens.reduce((total,it)=>total+Number(it.cota)*Number(it.precoLicitado),0))}</b></p>
-    <p>Saldo financeiro do inventário: <b>${fmt(r.saldoFinanceiro)}</b></p>
+    <p>Valor previsto do inventário: <span class="financeiro-valor">${fmt(p.itens.reduce((total,it)=>total+Number(it.cota)*Number(it.precoLicitado),0))}</span></p>
+    <p>Saldo financeiro do inventário: <span class="financeiro-valor">${fmt(r.saldoFinanceiro)}</span></p>
     <p>Economia acumulada: <span class="financeiro-chip economia">${fmt(r.economia)}</span></p>
     <p>Sobrecusto acumulado: <span class="financeiro-chip sobrecusto">${fmt(r.perda)}</span></p>
   </section>
