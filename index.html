@@ -52,7 +52,10 @@ h2{font-size:1.02rem; margin:0 0 .7rem; color:var(--accent);}
 .inicio-identidade img{display:block;width:88px;height:auto;flex-shrink:0;border-radius:6px;}
 .inicio-identidade h2{font-size:1.25rem;margin:0 0 .3rem;}
 .inicio-identidade p{margin:0;}
-@media(max-width:600px){main{padding:.8rem;} .inicio-identidade{gap:.8rem;} .inicio-identidade img{width:68px;}}
+.dashboard-topo{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1.25rem;}
+.dashboard-topo .inicio-identidade{margin-bottom:0;}
+.dashboard-topo .action{flex:0 0 auto;white-space:nowrap;}
+@media(max-width:600px){main{padding:.8rem;} .inicio-identidade{gap:.8rem;} .inicio-identidade img{width:68px;} .dashboard-topo{align-items:flex-start;} .dashboard-topo .action{padding:.42rem .65rem;font-size:.78rem;}}
 table{width:100%; border-collapse:collapse; font-size:.9rem;}
 th,td{border:1px solid var(--border); padding:.65rem .75rem; text-align:left;}
 th{color:var(--muted); font-weight:600;}
@@ -1122,15 +1125,15 @@ function podeAcessarAba(id){
   return modulo?podeAcao(modulo,'visualizar'):false;
 }
 function primeiraAbaPermitida(){
-  for(const id of ['dashboard','contratos','movimentacao','inventario'])if(podeAcessarAba(id))return id;
+  for(const id of ['dashboard','movimentacao','inventario'])if(podeAcessarAba(id))return id;
   return podeAdministrar()?'administracao':null;
 }
 function renderNav(){
   const nav=document.getElementById('nav');
-  const base=[['dashboard','Contratos'],['contratos','Centros de Custo'],['movimentacao','Movimentações'],['inventario','Inventário']];
+  const base=[['dashboard','Contratos'],['movimentacao','Movimentações'],['inventario','Inventário']];
   const tabs=base.filter(([id])=>podeAcessarAba(id));
   if(podeAdministrar())tabs.push(['administracao','Usuários e Acessos']);
-  const ativoNav=tabs.some(([id])=>id===activeTab)?activeTab:(state.projetos.some(p=>mesmoId(p.id,activeTab))?'contratos':activeTab);
+  const ativoNav=tabs.some(([id])=>id===activeTab)?activeTab:(state.projetos.some(p=>mesmoId(p.id,activeTab))?'dashboard':activeTab);
   nav.innerHTML=tabs.map(([id,label])=>`<button class="${ativoNav===id?'active':''}" onclick="setTab('${id}')">${label}</button>`).join('');
 }
 function setTab(id){
@@ -1141,6 +1144,7 @@ function setTab(id){
   if(id==='administracao')carregarUsuariosAdmin({renderizar:true});
 }
 function render(){
+  if(activeTab==='contratos')activeTab='dashboard';
   if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
   renderNav();
   const main=document.getElementById('main');
@@ -1177,7 +1181,8 @@ function renderDashboard(){
       <div style="margin-top:.5rem">${badge}</div>
     </div>`;
   }).join('');
-  return `<section>${renderIdentidade('Contratos','Painel Central — Visão Macro')}<div class="cards">${cards}</div></section>`;
+  const botaoNovo=podeAcao('contratos','inserir')?`<button class="action" onclick="novoContrato()">+ Novo contrato</button>`:'';
+  return `<section><div class="dashboard-topo">${renderIdentidade('Contratos','Painel Central — Visão Macro')}${botaoNovo}</div><div class="cards">${cards}</div></section>`;
 }
 function criarCentroCustoManual(){
   const nome = document.getElementById('novo-cc-nome').value.trim();
