@@ -416,7 +416,7 @@ function podeAcao(modulo,acao='visualizar'){
 }
 function podeMovimentar(){return podeAcao('movimentacao','inserir');}
 function nomePapel(p){return p==='admin'?'Administrador':p==='operador'?'Operador':p==='consulta'?'Consulta':p||'Sem perfil';}
-function nomeModuloPermissao(m){return m==='contratos'?'Contratos':m==='centro_custo'?'Centro de custo':m==='movimentacao'?'Movimentação':m==='inventario'?'Inventário':m;}
+function nomeModuloPermissao(m){return m==='contratos'?'Contratos':m==='centro_custo'?'Centros de Custo':m==='movimentacao'?'Movimentações':m==='inventario'?'Inventário':m;}
 function cacheLocal(estado){try{localStorage.setItem('gdc_state',JSON.stringify(estado));return true;}catch(e){return false;}}
 function definirStatusNuvem(tipo,texto){
   const el=document.getElementById('status-nuvem'); if(!el)return;
@@ -480,8 +480,8 @@ async function carregarPerfil(){
 
 const MODULOS_PERMISSAO=[
   ['contratos','Contratos'],
-  ['centro_custo','Centro de custo'],
-  ['movimentacao','Movimentação'],
+  ['centro_custo','Centros de Custo'],
+  ['movimentacao','Movimentações'],
   ['inventario','Inventário']
 ];
 const ACOES_PERMISSAO=['visualizar','inserir','editar','excluir'];
@@ -658,7 +658,7 @@ function renderAdministracao(){
     </tr>`;
   }).join('') || `<tr><td colspan="6" class="muted">${usuariosAdminCarregando?'Carregando usuários...':'Nenhum usuário encontrado.'}</td></tr>`;
   return `<section>
-    ${renderIdentidade('Administração','Usuários e permissões do sistema')}
+    ${renderIdentidade('Usuários e Acessos','Usuários e permissões do sistema')}
     <div class="admin-toolbar"><div class="muted">Defina o perfil geral do usuário e, para Operadores, configure abaixo exatamente o que pode fazer em cada aba.</div><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div>
     <div class="admin-usuarios-wrap"><table class="usuarios-tabela">
       <colgroup><col style="width:23%"><col style="width:12%"><col style="width:10%"><col style="width:31%"><col style="width:16%"><col style="width:8%"></colgroup>
@@ -1009,7 +1009,7 @@ function aplicarPermissoesInterface(){
     for(const el of document.querySelectorAll('input[onchange*="editContrato"]'))bloquear(el,'Sem permissão para editar Contratos');
   }
   if(!podeAcao('centro_custo','editar')){
-    for(const el of document.querySelectorAll('input[onchange*="editItem"],select[onchange*="editItem"],input[onchange*="editProjeto"]'))bloquear(el,'Sem permissão para editar Centro de custo');
+    for(const el of document.querySelectorAll('input[onchange*="editItem"],select[onchange*="editItem"],input[onchange*="editProjeto"]'))bloquear(el,'Sem permissão para editar Centros de Custo');
   }
 
   const movAcao=movEditId!==null?'editar':'inserir';
@@ -1127,9 +1127,9 @@ function primeiraAbaPermitida(){
 }
 function renderNav(){
   const nav=document.getElementById('nav');
-  const base=[['dashboard','Contratos'],['contratos','Centro de custo'],['movimentacao','Movimentação'],['inventario','Inventário']];
+  const base=[['dashboard','Contratos'],['contratos','Centros de Custo'],['movimentacao','Movimentações'],['inventario','Inventário']];
   const tabs=base.filter(([id])=>podeAcessarAba(id));
-  if(podeAdministrar())tabs.push(['administracao','Administração']);
+  if(podeAdministrar())tabs.push(['administracao','Usuários e Acessos']);
   const ativoNav=tabs.some(([id])=>id===activeTab)?activeTab:(state.projetos.some(p=>mesmoId(p.id,activeTab))?'contratos':activeTab);
   nav.innerHTML=tabs.map(([id,label])=>`<button class="${ativoNav===id?'active':''}" onclick="setTab('${id}')">${label}</button>`).join('');
 }
@@ -1203,7 +1203,7 @@ function renderContratos(){
       <td><button class="icon" onclick="excluirContrato(${arg(c.id)})">Excluir contrato</button></td>
     </tr>`;
   }).join('');
-  return `<section>${renderIdentidade('Centro de custo')}
+  return `<section>${renderIdentidade('Centros de Custo')}
     <div class="overflow"><table>
       <tr><th>Número</th><th>Vigência início</th><th>Vigência fim</th><th>Reajuste</th><th>Reequilíbrio</th><th>Centro de Custo</th><th>Saldo financeiro</th><th>Ações</th></tr>
       ${rows}
@@ -1284,10 +1284,10 @@ function renderCargaNI(p){
   try{plano=planejarNI(state,p.id);}catch(_){return '';}
   if(nuvemPronta && !gravacoesPendentes && !cargaNIEmAndamento && !plano.novos.length && !plano.conflitos.length)return '';
   return `<details style="margin:12px 0"><summary>Itens enviados — Não identificado (${CARGA_NI.length})</summary>
-    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Prev. Contrato; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas. TRICUTE e CINTO PARA ROÇADEIRA com previsão zero.</p>
+    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Qtd. Contratada; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas. TRICUTE e CINTO PARA ROÇADEIRA com previsão zero.</p>
     <p>${plano.novos.length} novos; ${plano.existentes.length} já cadastrados; ${plano.conflitos.length} conflitos. Os itens existentes e seus históricos serão preservados, inclusive registros de teste.</p>
     ${plano.conflitos.length?`<p role="alert">Resolva os conflitos antes de aplicar: ${plano.conflitos.map(escapeHtml).join('; ')}.</p>`:''}
-    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Prev. Contrato</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
+    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Qtd. Contratada</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
     <button class="action" onclick="importarCargaNI(${arg(p.id)})" ${cargaNIEmAndamento||!plano.novos.length||plano.conflitos.length?'disabled':''}>${cargaNIEmAndamento?'Aplicando…':'Aplicar itens novos'}</button>
     <p class="muted">A carga cadastra itens sem movimentar estoque. A classificação de saldo zerado segue a regra atual do sistema.</p>
   </details>`;
@@ -1364,10 +1364,10 @@ function renderCargaEMBRAPA(p){
   try{plano=planejarEMBRAPA(state,p.id);}catch(_){return '';}
   if(nuvemPronta && !gravacoesPendentes && !cargaEMBRAPAEmAndamento && !plano.novos.length && !plano.conflitos.length)return '';
   return `<details style="margin:12px 0"><summary>Itens enviados — Embrapa (${CARGA_EMBRAPA.length})</summary>
-    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Prev. Contrato; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas.</p>
+    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Qtd. Contratada; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas.</p>
     <p>${plano.novos.length} novos; ${plano.existentes.length} já cadastrados; ${plano.conflitos.length} conflitos. Os itens existentes e seus históricos serão preservados, inclusive registros de teste.</p>
     ${plano.conflitos.length?`<p role="alert">Resolva os conflitos antes de aplicar: ${plano.conflitos.map(escapeHtml).join('; ')}.</p>`:''}
-    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Prev. Contrato</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
+    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Qtd. Contratada</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
     <button class="action" onclick="importarCargaEMBRAPA(${arg(p.id)})" ${cargaEMBRAPAEmAndamento||!plano.novos.length||plano.conflitos.length?'disabled':''}>${cargaEMBRAPAEmAndamento?'Aplicando…':'Aplicar itens novos'}</button>
     <p class="muted">A carga cadastra itens sem movimentar estoque. A classificação de saldo zerado segue a regra atual do sistema.</p>
   </details>`;
@@ -1444,10 +1444,10 @@ function renderCargaPMB(p){
   try{plano=planejarPMB(state,p.id);}catch(_){return '';}
   if(nuvemPronta && !gravacoesPendentes && !cargaPMBEmAndamento && !plano.novos.length && !plano.conflitos.length)return '';
   return `<details style="margin:12px 0"><summary>Itens enviados — PMB (${CARGA_PMB.length})</summary>
-    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Prev. Contrato; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas.</p>
+    <p>Destino: <b>${escapeHtml(p.nome)}</b>. Quantidades em Qtd. Contratada; preço licitado inicialmente em zero. Saldo calculado pela previsão mais entradas menos saídas.</p>
     <p>${plano.novos.length} novos; ${plano.existentes.length} já cadastrados; ${plano.conflitos.length} conflitos. Os itens existentes e seus históricos serão preservados, inclusive registros de teste.</p>
     ${plano.conflitos.length?`<p role="alert">Resolva os conflitos antes de aplicar: ${plano.conflitos.map(escapeHtml).join('; ')}.</p>`:''}
-    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Prev. Contrato</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
+    <div class="overflow"><table><thead><tr><th>Item novo</th><th>Unidade</th><th>Qtd. Contratada</th><th>Saldo contratual inicial</th><th>Preço licitado</th></tr></thead><tbody>${plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${it.cota}</td><td>R$ 0,00</td></tr>`).join('')}</tbody></table></div>
     <button class="action" onclick="importarCargaPMB(${arg(p.id)})" ${cargaPMBEmAndamento||!plano.novos.length||plano.conflitos.length?'disabled':''}>${cargaPMBEmAndamento?'Aplicando…':'Aplicar itens novos'}</button>
     <p class="muted">A carga cadastra itens sem movimentar estoque. A classificação de saldo zerado segue a regra atual do sistema.</p>
   </details>`;
@@ -1492,7 +1492,7 @@ function renderProjeto(p){
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
       <td class="money"><span>R$</span><input type="number" step="0.01" value="${it.precoLicitado}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'precoLicitado',this.value)"></td>
       <td><input type="number" min="0" step="1" oninput="previsualizarCota(${arg(p.id)},${arg(it.itemId)},this)" value="${it.cota}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'cota',this.value)"></td>
-      <td><input aria-label="Saldo disponível" class="${Number(it.saldo)<0?'saldo-negativo':''}" type="number" value="${it.saldo}" readonly title="Prev. Contrato + entradas − saídas"></td>
+      <td><input aria-label="Saldo disponível" class="${Number(it.saldo)<0?'saldo-negativo':''}" type="number" value="${it.saldo}" readonly title="Qtd. Contratada + entradas − saídas"></td>
       <td>${alerta}</td><td><button class="icon" onclick="excluirItem(${arg(p.id)},${arg(it.itemId)})">Excluir item</button></td>
     </tr>`;
   }).join('');
@@ -1500,7 +1500,7 @@ function renderProjeto(p){
   return `
   <div class="contrato-resumo">
   <section>
-    ${renderIdentidade('Centro de custo')}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
+    ${renderIdentidade('Centros de Custo')}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
     <div class="row">
       <div class="field">Nome<input value="${escapeHtml(p.nome)}" onchange="editProjeto(${arg(p.id)},'nome',this.value)"></div>
       <div class="field">Gestor<input value="${escapeHtml(p.gestor)}" onchange="editProjeto(${arg(p.id)},'gestor',this.value)"></div>
@@ -1515,18 +1515,18 @@ function renderProjeto(p){
     <p>Saldo financeiro do inventário: <b>${fmt(r.saldoFinanceiro)}</b></p>
     <p>Economia acumulada: <span class="badge badge-ok">${fmt(r.economia)}</span></p>
     <p>Sobrecusto acumulado: <span class="badge badge-danger">${fmt(r.perda)}</span></p>
-    ${r.temAlertaPreco?`<div class="alerta-preco" role="status">⚠ Há itens movimentados acima do preço previsto em contrato. Consulte os valores no histórico da aba Movimentação.</div>`:'<span class="badge badge-ok">Sem preços acima do previsto</span>'}
+    ${r.temAlertaPreco?`<div class="alerta-preco" role="status">⚠ Há itens movimentados acima do preço previsto em contrato. Consulte os valores no histórico da aba Movimentações.</div>`:'<span class="badge badge-ok">Sem preços acima do previsto</span>'}
   </section>
   </div>
 
   <section>
     <h2>Inventário Dinâmico</h2>
-    <p class="muted">Saldo = Prev. Contrato + entradas − saídas. O saldo acompanha as alterações da previsão e das movimentações.</p>
+    <p class="muted">Saldo = Qtd. Contratada + entradas − saídas. O saldo acompanha as alterações da previsão e das movimentações.</p>
     ${renderCargaNI(p)}
     ${renderCargaEMBRAPA(p)}
     ${renderCargaPMB(p)}
     <div class="overflow"><table>
-      <tr><th>Item</th><th>Unidade (SI)</th><th>Preço licitado</th><th>Prev. Contrato</th><th>Saldo</th><th>Status</th><th>Ações</th></tr>
+      <tr><th>Item</th><th>Unidade (SI)</th><th>Preço licitado</th><th>Qtd. Contratada</th><th>Saldo</th><th>Status</th><th>Ações</th></tr>
       ${linhasItens}
     </table></div>
     <hr class="sep">
@@ -1534,7 +1534,7 @@ function renderProjeto(p){
       <div class="field">Nome do item<input id="novo-item-nome" placeholder="Ex: Grampo 26/6"></div>
       <div class="field">Unidade (SI)<select id="novo-item-unidade">${opcoesUnidade('un')}</select></div>
       <div class="field">Preço licitado<div class="money"><span>R$</span><input id="novo-item-preco" type="number" step="0.01" value="0"></div></div>
-      <div class="field">Prev. Contrato<input id="novo-item-cota" type="number" value="20"></div>
+      <div class="field">Qtd. Contratada<input id="novo-item-cota" type="number" value="20"></div>
       <button class="action" onclick="adicionarItem(${arg(p.id)})">+ Adicionar Item</button>
     </div>
   </section>
@@ -1546,7 +1546,7 @@ function editItem(projetoId,itemId,campo,valor){
   atualizarEstado(n=>{
     const p=n.projetos.find(x=>mesmoId(x.id,projetoId));
     const it=p?.itens.find(x=>mesmoId(x.itemId,itemId)); if(!it) throw new Error('Item não encontrado');
-    if(campo==='saldo')throw new Error('O saldo é calculado pelo Prev. Contrato e pelas movimentações.');
+    if(campo==='saldo')throw new Error('O saldo é calculado pelo Qtd. Contratada e pelas movimentações.');
     if(['precoLicitado','cota'].includes(campo)){
       const numero=Number(valor);
       if(valor.trim()==='' || !Number.isFinite(numero) || (campo!=='saldo' && numero<0) || (campo!=='precoLicitado' && !Number.isSafeInteger(numero))) throw new Error('Informe um valor numérico válido');
@@ -1612,7 +1612,7 @@ function renderMovimentacao(){
       <td>${alertaSaldoHistorico(l)}${excessoLancamento(l)>0?`<span class="badge badge-danger">⚠ Acima do previsto</span><div class="muted">Excedente total: ${fmt(excessoLancamento(l))}${l.precoLicitadoNoMomento != null?`<br>Previsto/un.: ${fmt(l.precoLicitadoNoMomento)}<br>Excedente/un.: ${fmt(excessoUnitario(l.valorUnitario,l.precoLicitadoNoMomento))}`:''}</div>`:'—'}</td>
       <td><button class="action" onclick="editarLancamento(${arg(l.id)})">Editar</button> <button class="icon" onclick="excluirLancamento(${arg(l.id)})">Excluir</button></td></tr>`;
   }).join('') || '<tr><td colspan="9" class="muted">Sem movimentações registradas.</td></tr>';
-  return `<section>${renderIdentidade('Movimentação')}<h2>${movEditId===null?'Lançamento de Itens':'Editar lançamento'}</h2>
+  return `<section>${renderIdentidade('Movimentações')}<h2>${movEditId===null?'Lançamento de Itens':'Editar lançamento'}</h2>
     <div class="row">
       <div class="field">Contrato<select id="mov-contrato" onchange="atualizarItensMovimentacao()">${opcoes}</select></div>
       <div class="field">Item<select id="mov-item" onchange="movItemId=this.value;atualizarAlertaPreco()"></select></div>
@@ -1813,12 +1813,12 @@ function renderInventario(){
     return `<section>${renderIdentidade('Inventário','Controle de estoque e movimentações por centro de custo')}
       <div class="inv-resumo"><span><b>${dados.itens.length}</b> itens cadastrados</span><span><b>${dados.centros.filter(c=>c.ativo).length}</b> centros ativos</span><span><b>${negativos}</b> itens com saldo zerado ou negativo</span><span><b>${baixos}</b> abaixo do mínimo</span></div>
       <div class="cards inv-cards">
-        <button class="card" onclick="invIr('geral')"><b>Inventário geral</b><span class="muted">Produtos, categorias, unidades e saldos do estoque.</span></button>
-        <button class="card" onclick="invIr('movimentacao')"><b>Movimentação</b><span class="muted">Registre entradas e saídas e consulte o histórico.</span></button>
-        <button class="card" onclick="invIr('centros')"><b>Centro de custo</b><span class="muted">Cadastre os centros e acompanhe as movimentações vinculadas.</span></button>
+        <button class="card" onclick="invIr('geral')"><b>Inventário Geral</b><span class="muted">Produtos, categorias, unidades e saldos do estoque.</span></button>
+        <button class="card" onclick="invIr('movimentacao')"><b>Movimentações</b><span class="muted">Registre entradas e saídas e consulte o histórico.</span></button>
+        <button class="card" onclick="invIr('centros')"><b>Projetos</b><span class="muted">Cadastre os projetos e acompanhe as movimentações vinculadas.</span></button>
       </div></section>`;
   }
-  const menu=`<div class="inv-subnav"><button class="icon" onclick="invIr('inicio')">← Inventário</button><nav aria-label="Áreas do inventário">${[['geral','Inventário geral'],['movimentacao','Movimentação'],['centros','Centro de custo']].map(([id,t])=>`<button class="${invTela===id?'active':''}" onclick="invIr('${id}')">${t}</button>`).join('')}</nav></div>`;
+  const menu=`<div class="inv-subnav"><button class="icon" onclick="invIr('inicio')">← Inventário</button><nav aria-label="Áreas do inventário">${[['geral','Inventário Geral'],['movimentacao','Movimentações'],['centros','Projetos']].map(([id,t])=>`<button class="${invTela===id?'active':''}" onclick="invIr('${id}')">${t}</button>`).join('')}</nav></div>`;
   return menu+(invTela==='geral'?renderInvGeral():invTela==='movimentacao'?renderInvMovimentacao():renderInvCentros());
 }
 function invItensFiltrados(){
@@ -1850,12 +1850,12 @@ function renderInvGeral(){
   const categorias=[...new Set(state.inventario.itens.map(it=>it.categoria))].sort();
   const it=state.inventario.itens.find(it=>mesmoId(it.id,invEditItem));
   const totais=it?invTotais(it):{entradas:0,saidas:0,atual:0};
-  return `<section><h2>Inventário geral</h2><div class="row">
+  return `<section><h2>Inventário Geral</h2><div class="row">
     <label class="field">Buscar produto<input id="inv-busca" value="${escapeHtml(invBusca)}" placeholder="Nome ou código" oninput="invFiltrar()"></label>
     <label class="field">Categoria<select id="inv-categoria" onchange="invFiltrar()"><option value="">Todas</option>${categorias.map(c=>`<option ${c===invCategoria?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select></label>
     <button class="action" onclick="invExportar('itens')">Exportar CSV</button><span class="muted" id="inv-contagem">${invItensFiltrados().length} de ${state.inventario.itens.length} itens</span></div>
     <p class="muted">Clique em Editar para alterar os dados de qualquer coluna do item. Entradas e saídas incluem os totais de abertura e as movimentações. O status é calculado automaticamente.</p>
-    <div class="overflow inv-tabela inv-geral-tabela"><table><colgroup><col style="width:22%"><col style="width:10%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:15%"></colgroup><thead><tr><th>Produto</th><th>Categoria</th><th>Unidade</th><th>Estoque mínimo</th><th>Estoque inicial</th><th>Entradas</th><th>Saídas</th><th>Qtd. atual (sistema)</th><th>Status</th><th>Ações</th></tr></thead><tbody id="inv-linhas">${invLinhas()}</tbody></table></div>
+    <div class="overflow inv-tabela inv-geral-tabela"><table><colgroup><col style="width:22%"><col style="width:10%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:15%"></colgroup><thead><tr><th>Produto</th><th>Categoria</th><th>Unidade</th><th>Estoque mínimo</th><th>Estoque inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo Atual</th><th>Status</th><th>Ações</th></tr></thead><tbody id="inv-linhas">${invLinhas()}</tbody></table></div>
   </section><section id="inv-item-form"><h2>${it?'Editar item':'Adicionar item'}</h2><div class="row">
     <label class="field">Produto<input id="inv-item-produto" value="${escapeHtml(it?.produto || '')}" required></label>
     <label class="field">Categoria<input id="inv-item-categoria" value="${escapeHtml(it?.categoria || '')}" list="inv-categorias" required></label>
@@ -1866,7 +1866,7 @@ function renderInvGeral(){
     <label class="field">Estoque inicial<input id="inv-item-inicial" type="number" min="0" step="any" value="${it?(it.inicial ?? ''):0}" oninput="invRecalcularEdicao()"></label>
     <label class="field">Entradas (total)<input id="inv-item-entradas" type="number" min="0" step="any" value="${totais.entradas}" oninput="invRecalcularEdicao()"></label>
     <label class="field">Saídas (total)<input id="inv-item-saidas" type="number" min="0" step="any" value="${totais.saidas}" oninput="invRecalcularEdicao()"></label>
-    <label class="field">Qtd. atual (sistema)<input id="inv-item-atual" type="number" step="any" value="${totais.atual}"></label>
+    <label class="field">Saldo Atual<input id="inv-item-atual" type="number" step="any" value="${totais.atual}"></label>
     <p class="muted">Alterar estoque inicial, entradas ou saídas recalcula a quantidade atual. Você também pode ajustar a quantidade atual diretamente. O histórico de movimentações é preservado.</p>
     <button class="action" onclick="invSalvarItem()">${it?'Salvar alterações':'Adicionar item'}</button>${it?'<button class="icon" onclick="invEditItem=null;render()">Cancelar</button>':''}
   </div></section>`;
@@ -1910,34 +1910,34 @@ function invExcluirItem(id){
 function renderInvCentros(){
   const d=state.inventario,c=d.centros.find(c=>mesmoId(c.id,invEditCentro));
   const rows=d.centros.map(c=>{const ms=d.movimentacoes.filter(m=>mesmoId(m.centroId,c.id));const entrada=ms.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+m.quantidade*m.valorUnitario,0);const saida=ms.filter(m=>m.tipo==='saida').reduce((s,m)=>s+m.quantidade*m.valorUnitario,0);
-    return `<tr><td>${escapeHtml(c.nome)}<div class="muted">${escapeHtml(c.codigo || c.id)}</div></td><td>${escapeHtml(c.responsavel)}</td><td>${c.ativo?'Ativo':'Inativo'}</td><td>${ms.length}</td><td>${fmt(entrada)}</td><td>${fmt(saida)}</td><td><button class="action" onclick="invEditCentro=${arg(c.id)};render()">Editar</button> <button class="icon" onclick="invAlternarCentro(${arg(c.id)})">${c.ativo?'Desativar':'Ativar'}</button>${ms.length?'':` <button class="icon" onclick="invExcluirCentro(${arg(c.id)})">Excluir</button>`}</td></tr>`;}).join('') || '<tr><td colspan="7" class="muted">Nenhum centro de custo cadastrado. Adicione o primeiro abaixo.</td></tr>';
-  return `<section><h2>Centro de custo</h2><div class="overflow"><table><tr><th>Nome / código</th><th>Responsável</th><th>Status</th><th>Lançamentos</th><th>Valor das entradas</th><th>Valor das saídas</th><th>Ações</th></tr>${rows}</table></div></section>
-    <section><h2>${c?'Editar centro de custo':'Adicionar centro de custo'}</h2><div class="row"><label class="field">Nome<input id="inv-cc-nome" value="${escapeHtml(c?.nome || '')}"></label><label class="field">Código (opcional)<input id="inv-cc-codigo" value="${escapeHtml(c?.codigo || '')}"></label><label class="field">Responsável<input id="inv-cc-responsavel" value="${escapeHtml(c?.responsavel || '')}"></label><button class="action" onclick="invSalvarCentro()">Salvar centro de custo</button>${c?'<button class="icon" onclick="invEditCentro=null;render()">Cancelar</button>':''}</div></section>`;
+    return `<tr><td>${escapeHtml(c.nome)}<div class="muted">${escapeHtml(c.codigo || c.id)}</div></td><td>${escapeHtml(c.responsavel)}</td><td>${c.ativo?'Ativo':'Inativo'}</td><td>${ms.length}</td><td>${fmt(entrada)}</td><td>${fmt(saida)}</td><td><button class="action" onclick="invEditCentro=${arg(c.id)};render()">Editar</button> <button class="icon" onclick="invAlternarCentro(${arg(c.id)})">${c.ativo?'Desativar':'Ativar'}</button>${ms.length?'':` <button class="icon" onclick="invExcluirCentro(${arg(c.id)})">Excluir</button>`}</td></tr>`;}).join('') || '<tr><td colspan="7" class="muted">Nenhum projeto cadastrado. Adicione o primeiro abaixo.</td></tr>';
+  return `<section><h2>Projetos</h2><div class="overflow"><table><tr><th>Nome / código</th><th>Responsável</th><th>Status</th><th>Lançamentos</th><th>Valor das entradas</th><th>Valor das saídas</th><th>Ações</th></tr>${rows}</table></div></section>
+    <section><h2>${c?'Editar projeto':'Adicionar projeto'}</h2><div class="row"><label class="field">Projeto<input id="inv-cc-nome" value="${escapeHtml(c?.nome || '')}"></label><label class="field">Código (opcional)<input id="inv-cc-codigo" value="${escapeHtml(c?.codigo || '')}"></label><label class="field">Responsável<input id="inv-cc-responsavel" value="${escapeHtml(c?.responsavel || '')}"></label><button class="action" onclick="invSalvarCentro()">Salvar projeto</button>${c?'<button class="icon" onclick="invEditCentro=null;render()">Cancelar</button>':''}</div></section>`;
 }
 function invSalvarCentro(){
   const nome=document.getElementById('inv-cc-nome').value.trim(),codigo=document.getElementById('inv-cc-codigo').value.trim(),responsavel=document.getElementById('inv-cc-responsavel').value.trim();
-  if(!nome){toast('Informe o nome do centro de custo');return;}
+  if(!nome){toast('Informe o nome do projeto');return;}
   const editar=invEditCentro;
-  if(atualizarEstado(n=>{const d=n.inventario;if(codigo && d.centros.some(c=>c.codigo===codigo && !mesmoId(c.id,editar)))throw Error('Já existe um centro com este código');if(editar!==null){const c=d.centros.find(c=>mesmoId(c.id,editar));if(!c)throw Error('Centro não encontrado');Object.assign(c,{nome,codigo,responsavel});}else d.centros.push({id:gerarIdUnico('ICC'),nome,codigo,responsavel,ativo:true});},'Centro de custo salvo')){invEditCentro=null;render();}
+  if(atualizarEstado(n=>{const d=n.inventario;if(codigo && d.centros.some(c=>c.codigo===codigo && !mesmoId(c.id,editar)))throw Error('Já existe um centro com este código');if(editar!==null){const c=d.centros.find(c=>mesmoId(c.id,editar));if(!c)throw Error('Centro não encontrado');Object.assign(c,{nome,codigo,responsavel});}else d.centros.push({id:gerarIdUnico('ICC'),nome,codigo,responsavel,ativo:true});},'Projeto salvo')){invEditCentro=null;render();}
 }
-function invAlternarCentro(id){atualizarEstado(n=>{const c=n.inventario.centros.find(c=>mesmoId(c.id,id));if(!c)throw Error('Centro não encontrado');c.ativo=!c.ativo;},'Status do centro atualizado');}
-function invExcluirCentro(id){pedirExclusao('Excluir este centro de custo sem movimentações?',()=>atualizarEstado(n=>{if(n.inventario.movimentacoes.some(m=>mesmoId(m.centroId,id)))throw Error('Desative o centro para manter seu histórico');n.inventario.centros=n.inventario.centros.filter(c=>!mesmoId(c.id,id));},'Centro excluído'));}
+function invAlternarCentro(id){atualizarEstado(n=>{const c=n.inventario.centros.find(c=>mesmoId(c.id,id));if(!c)throw Error('Centro não encontrado');c.ativo=!c.ativo;},'Status do projeto atualizado');}
+function invExcluirCentro(id){pedirExclusao('Excluir este projeto sem movimentações?',()=>atualizarEstado(n=>{if(n.inventario.movimentacoes.some(m=>mesmoId(m.centroId,id)))throw Error('Desative o centro para manter seu histórico');n.inventario.centros=n.inventario.centros.filter(c=>!mesmoId(c.id,id));},'Projeto excluído'));}
 function renderInvMovimentacao(){
   const d=state.inventario,ed=d.movimentacoes.find(m=>mesmoId(m.id,invEditMov));
   const centroSelecionado=ed?.centroId || invMovCentro,itemSelecionado=ed?.itemId || invMovItem,tipo=ed?.tipo || invMovTipo;
   const centros=d.centros.filter(c=>c.ativo || (ed && mesmoId(c.id,ed.centroId)));
   const nomes=new Map();d.itens.forEach(it=>nomes.set(it.produto,(nomes.get(it.produto)||0)+1));
   const rows=d.movimentacoes.slice().reverse().map(m=>{const it=d.itens.find(it=>mesmoId(it.id,m.itemId));const c=d.centros.find(c=>mesmoId(c.id,m.centroId));return `<tr><td>${formatarDataBR(m.data)}</td><td>${escapeHtml(it?.produto || m.produto)}</td><td>${m.tipo==='entrada'?'Entrada':'Saída'}</td><td>${invNumero(m.quantidade)}</td><td>${fmt(m.valorUnitario)}</td><td>${escapeHtml(c?.nome || m.centroNome)}</td><td>${m.saldoApos<0?'<span class="badge badge-crit">Saldo negativo no lançamento</span>':m.saldoApos===0?'<span class="badge badge-danger">Saldo zerado no lançamento</span>':m.saldoApos<Number(it?.minimo)?'<span class="badge badge-danger">Abaixo do mínimo no lançamento</span>':'—'}</td><td><button class="action" onclick="invEditarMov(${arg(m.id)})">Editar</button> <button class="icon" onclick="invExcluirMov(${arg(m.id)})">Excluir</button></td></tr>`;}).join('') || '<tr><td colspan="8" class="muted">Sem novas movimentações. As entradas e saídas do anexo já estão incluídas nos saldos do inventário geral.</td></tr>';
-  return `<section><h2>${ed?'Editar movimentação':'Lançamento de itens'}</h2><div class="row">
-    <label class="field">Centro de custo<select id="inv-mov-centro" onchange="invMovCentro=this.value"><option value="">Selecione</option>${centros.map(c=>`<option value="${escapeHtml(c.id)}" ${mesmoId(c.id,centroSelecionado)?'selected':''}>${escapeHtml(c.nome)}${c.ativo?'':' (inativo)'}</option>`).join('')}</select></label>
+  return `<section><h2>${ed?'Editar movimentação':'Nova Movimentação'}</h2><div class="row">
+    <label class="field">Projeto<select id="inv-mov-centro" onchange="invMovCentro=this.value"><option value="">Selecione</option>${centros.map(c=>`<option value="${escapeHtml(c.id)}" ${mesmoId(c.id,centroSelecionado)?'selected':''}>${escapeHtml(c.nome)}${c.ativo?'':' (inativo)'}</option>`).join('')}</select></label>
     <label class="field inv-item-select">Item<select id="inv-mov-item" onchange="invMovItem=this.value;invAlertaMov()"><option value="">Selecione</option>${d.itens.map(it=>`<option value="${escapeHtml(it.id)}" ${mesmoId(it.id,itemSelecionado)?'selected':''}>${escapeHtml(it.produto)}${nomes.get(it.produto)>1?' — '+escapeHtml(it.id):''}</option>`).join('')}</select></label>
     <label class="field">Tipo<select id="inv-mov-tipo" onchange="invMovTipo=this.value;invAlertaMov()"><option value="entrada" ${tipo==='entrada'?'selected':''}>Entrada</option><option value="saida" ${tipo==='saida'?'selected':''}>Saída</option></select></label>
     <label class="field">Quantidade<input id="inv-mov-qtd" type="number" step="any" min="0" value="${ed?.quantidade ?? 1}" oninput="invAlertaMov()"></label>
     <label class="field">Data da movimentação<input id="inv-mov-data" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" oninput="mascaraDataBR(this)" value="${ed?formatarDataBR(ed.data):new Date().toLocaleDateString('pt-BR')}"></label>
     <label class="field">Valor unitário (R$)<input id="inv-mov-valor" type="number" min="0" step="0.01" value="${ed?.valorUnitario ?? ''}"></label>
     <button class="action" onclick="invSalvarMov()" ${centros.length && d.itens.length?'':'disabled'}>${ed?'Salvar alterações':'Registrar movimentação'}</button>${ed?'<button class="icon" onclick="invEditMov=null;render()">Cancelar</button>':''}
-    </div><div id="inv-mov-alerta" role="status" aria-live="polite"></div>${centros.length?'':'<p class="muted">Cadastre um centro de custo para começar.</p><button class="action" onclick="invIr(\'centros\')">Cadastrar centro de custo</button>'}</section>
-    <section><div class="row" style="justify-content:space-between"><h2>Histórico de lançamentos</h2><button class="action" onclick="invExportar('movimentacoes')">Exportar CSV</button></div><div class="overflow inv-tabela"><table><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Valor unitário</th><th>Centro de custo</th><th>Alertas</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+    </div><div id="inv-mov-alerta" role="status" aria-live="polite"></div>${centros.length?'':'<p class="muted">Cadastre um projeto para começar.</p><button class="action" onclick="invIr(\'centros\')">Cadastrar projeto</button>'}</section>
+    <section><div class="row" style="justify-content:space-between"><h2>Histórico de Movimentações</h2><button class="action" onclick="invExportar('movimentacoes')">Exportar CSV</button></div><div class="overflow inv-tabela"><table><thead><tr><th>Data</th><th>Item</th><th>Tipo</th><th>Quantidade</th><th>Valor unitário</th><th>Projeto</th><th>Alertas</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 function invAlertaMov(){
   const alvo=document.getElementById('inv-mov-alerta');if(!alvo)return;
@@ -1952,7 +1952,7 @@ function invSalvarMov(){
   const qt=document.getElementById('inv-mov-qtd').value,quantidade=Number(qt),vt=document.getElementById('inv-mov-valor').value,valorUnitario=Number(vt),data=dataBRparaISO(document.getElementById('inv-mov-data').value);
   const ed=d.movimentacoes.find(m=>mesmoId(m.id,invEditMov)),c=d.centros.find(c=>mesmoId(c.id,centroId)),it=d.itens.find(it=>mesmoId(it.id,itemId));
   if(invEditMov!==null && !ed){toast('Lançamento não encontrado');return;}
-  if(!c || (!c.ativo && !(ed && mesmoId(ed.centroId,c.id))) || !it){toast('Selecione um centro de custo ativo e um item');return;}
+  if(!c || (!c.ativo && !(ed && mesmoId(ed.centroId,c.id))) || !it){toast('Selecione um projeto ativo e um item');return;}
   if(!['entrada','saida'].includes(tipo) || qt==='' || !Number.isFinite(quantidade) || quantidade<=0 || vt==='' || !Number.isFinite(valorUnitario) || valorUnitario<0){toast('Informe tipo, quantidade positiva e valor unitário válido');return;}
   if(!data){toast('Informe uma data válida em DD/MM/AAAA');return;}
   const saldo=invTotais(it).atual-(ed && mesmoId(ed.itemId,it.id)?efeitoSaldo(ed.tipo,ed.quantidade):0)+efeitoSaldo(tipo,quantidade);
@@ -1962,7 +1962,7 @@ function invEditarMov(id){invEditMov=id;render();invAlertaMov();document.getElem
 function invExcluirMov(id){pedirExclusao('Excluir esta movimentação? Seu efeito será revertido no saldo do inventário geral.',()=>{if(atualizarEstado(n=>{n.inventario.movimentacoes=n.inventario.movimentacoes.filter(m=>!mesmoId(m.id,id));},'Movimentação excluída e saldo atualizado')){invEditMov=null;render();}});}
 function invExportar(tipo){
   const d=state.inventario;
-  const rows=tipo==='itens'?[['Produto','Categoria','Unidade','Estoque Mínimo','Estoque Inicial','Entradas','Saídas','Qtd. Atual (Sistema)'],...invItensFiltrados().map(it=>{const t=invTotais(it);return [it.produto,it.categoria,it.unidade,it.minimo,it.inicial,t.entradas,t.saidas,t.atual];})]:[['Data','Item','Tipo','Quantidade','Valor unitário','Centro de custo'],...d.movimentacoes.map(m=>[formatarDataBR(m.data),d.itens.find(it=>mesmoId(it.id,m.itemId))?.produto || m.produto,m.tipo==='entrada'?'Entrada':'Saída',m.quantidade,m.valorUnitario,d.centros.find(c=>mesmoId(c.id,m.centroId))?.nome || m.centroNome])];
+  const rows=tipo==='itens'?[['Produto','Categoria','Unidade','Estoque Mínimo','Estoque Inicial','Entradas','Saídas','Qtd. Atual (Sistema)'],...invItensFiltrados().map(it=>{const t=invTotais(it);return [it.produto,it.categoria,it.unidade,it.minimo,it.inicial,t.entradas,t.saidas,t.atual];})]:[['Data','Item','Tipo','Quantidade','Valor unitário','Projeto'],...d.movimentacoes.map(m=>[formatarDataBR(m.data),d.itens.find(it=>mesmoId(it.id,m.itemId))?.produto || m.produto,m.tipo==='entrada'?'Entrada':'Saída',m.quantidade,m.valorUnitario,d.centros.find(c=>mesmoId(c.id,m.centroId))?.nome || m.centroNome])];
   const cell=v=>{let t=typeof v==='number'?String(v).replace('.',','):String(v??'');if(typeof v==='string' && /^[=+@-]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"';};
   const csv='\uFEFF'+rows.map(r=>r.map(cell).join(';')).join('\r\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=tipo==='itens'?'inventario_geral.csv':'movimentacoes_inventario.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
