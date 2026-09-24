@@ -155,10 +155,9 @@ body:not(.autenticado) header,body:not(.autenticado) main{display:none;}
 .sessao-info{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap;justify-content:flex-end;font-size:.78rem;color:var(--muted);}
 .sessao-info strong{color:var(--text);}
 .papel-chip{display:inline-flex;align-items:center;padding:.18rem .5rem;border-radius:999px;background:var(--bg);border:1px solid var(--border);font-weight:700;text-transform:capitalize;}
-.status-nuvem{display:inline-flex;gap:.3rem;align-items:center;}
-.status-nuvem::before{content:'●';font-size:.7rem;color:var(--ok);}
-.status-nuvem.offline::before{color:var(--danger);}
-.status-nuvem.sync::before{color:var(--accent-2);}
+.status-nuvem{width:10px;height:10px;display:inline-block;flex:0 0 10px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 14%,transparent);}
+.status-nuvem.offline{background:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 14%,transparent);}
+.status-nuvem.sync{background:var(--ok);}
 .btn-sair{background:none;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:.28rem .55rem;cursor:pointer;font-size:.78rem;}
 .permissao-bloqueada{opacity:.5!important;cursor:not-allowed!important;}
 .aviso-perfil{padding:.55rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.78rem;color:var(--muted);margin-bottom:.8rem;}
@@ -421,13 +420,18 @@ function nomeModuloPermissao(m){return m==='contratos'?'Contratos':m==='centro_c
 function cacheLocal(estado){try{localStorage.setItem('gdc_state',JSON.stringify(estado));return true;}catch(e){return false;}}
 function definirStatusNuvem(tipo,texto){
   const el=document.getElementById('status-nuvem'); if(!el)return;
-  el.className='status-nuvem '+(tipo||''); el.textContent=texto;
+  const offline=tipo==='offline';
+  el.className='status-nuvem '+(tipo||'');
+  el.textContent='';
+  const rotulo=offline?'Sistema indisponível':'Sistema online';
+  el.setAttribute('aria-label',rotulo);
+  el.setAttribute('title',rotulo);
 }
 function atualizarCabecalhoSessao(){
   const el=document.getElementById('sessao-info'); if(!el)return;
   const controlesTema=document.getElementById('m3-tema-cabecalho');
   const nome=perfilAtual?.nome || sessaoAtual?.user?.email || 'Usuário';
-  el.innerHTML=`<strong>${escapeHtml(nome)}</strong><span class="papel-chip">${escapeHtml(nomePapel(papelAtual()))}</span><span id="status-nuvem" class="status-nuvem">Nuvem conectada</span><div class="m3-acoes-sessao"><button class="btn-sair" onclick="sair()">Sair</button></div>`;
+  el.innerHTML=`<strong>${escapeHtml(nome)}</strong><span class="papel-chip">${escapeHtml(nomePapel(papelAtual()))}</span><span id="status-nuvem" class="status-nuvem" role="status" aria-label="Sistema online" title="Sistema online"></span><div class="m3-acoes-sessao"><button class="btn-sair" onclick="sair()">Sair</button></div>`;
   if(controlesTema)el.querySelector('.m3-acoes-sessao').appendChild(controlesTema);
 }
 function exibirLogin(mensagem=''){
