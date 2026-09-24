@@ -164,16 +164,23 @@ body:not(.autenticado) header,body:not(.autenticado) main{display:none;}
 .aviso-perfil{padding:.55rem .75rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.78rem;color:var(--muted);margin-bottom:.8rem;}
 .admin-toolbar{display:flex;gap:.65rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:.75rem 0 1rem;}
 .admin-toolbar .muted{max-width:760px;}
-.usuarios-tabela th,.usuarios-tabela td{vertical-align:middle;}
-.usuarios-tabela input,.usuarios-tabela select{min-width:120px;padding:.42rem .5rem;}
-.usuarios-tabela .usuario-nome{min-width:170px;}
+.usuarios-tabela{width:100%;table-layout:fixed;}
+.usuarios-tabela th,.usuarios-tabela td{vertical-align:middle;padding:.5rem .45rem;}
+.usuarios-tabela th{font-size:.72rem;white-space:nowrap;}
+.usuarios-tabela input,.usuarios-tabela select{width:100%;min-width:0;padding:.38rem .45rem;font-size:.76rem;}
+.usuarios-tabela .usuario-nome{min-width:0;}
 .usuario-atual{display:inline-flex;margin-left:.35rem;padding:.08rem .38rem;border-radius:999px;background:var(--accent-soft,#eaf1ff);font-size:.68rem;font-weight:700;}
-.status-usuario{display:inline-flex;align-items:center;gap:.35rem;font-weight:700;}
-.status-usuario::before{content:'●';font-size:.72rem;color:var(--ok);}
-.status-usuario.inativo::before{color:var(--danger);}
+.admin-permissoes-resumo{display:flex;flex-wrap:wrap;gap:.28rem;align-items:center;}
+.admin-perm-chip{display:inline-flex;align-items:center;gap:.22rem;padding:.18rem .42rem;border:1px solid var(--border);border-radius:999px;background:var(--bg);font-size:.67rem;line-height:1.15;white-space:nowrap;}
+.admin-perm-chip strong{font-size:.67rem;}
+.admin-perm-total{background:var(--ok-bg);border-color:transparent;color:var(--ok);}
+.admin-perm-leitura{color:var(--muted);}
+.admin-perm-vazio{color:var(--muted);font-size:.72rem;}
+.admin-ultima{font-size:.72rem;line-height:1.25;}
+.admin-acoes{display:flex;gap:.3rem;align-items:center;justify-content:center;flex-wrap:wrap;}
+.admin-acoes .action{padding:.38rem .55rem;font-size:.72rem;}
 .admin-nota{padding:.65rem .8rem;border:1px solid var(--border);border-radius:8px;background:var(--bg);font-size:.78rem;color:var(--muted);margin-top:.8rem;}
-.admin-acoes{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;}
-@media(max-width:900px){.usuarios-tabela{min-width:900px}.admin-usuarios-wrap{overflow:auto;}}
+@media(max-width:1050px){.usuarios-tabela{min-width:940px}.admin-usuarios-wrap{overflow:auto;}}
 @media(max-width:720px){.header-top{align-items:flex-start;flex-direction:column}.sessao-info{justify-content:flex-start}.login-card{padding:1.2rem 1rem 1rem;}.login-brand img{width:160px;max-width:58%;border-radius:16px;}}
 
 .saldo-negativo { color: #b91c1c !important; font-weight: 700; }
@@ -473,6 +480,23 @@ function permissaoAdminValor(usuarioId,modulo,acao){
   const p=permissoesAdmin.find(x=>x.usuario_id===usuarioId&&x.modulo===modulo);
   return !!p?.[acao];
 }
+function resumoPermissoesUsuario(u){
+  if(u.papel==='admin')return '<div class="admin-permissoes-resumo"><span class="admin-perm-chip admin-perm-total"><strong>Acesso total</strong></span></div>';
+  if(u.papel==='consulta')return '<div class="admin-permissoes-resumo"><span class="admin-perm-chip admin-perm-leitura">Somente leitura</span></div>';
+  if(u.papel!=='operador')return '<span class="admin-perm-vazio">—</span>';
+  const chips=[];
+  for(const [modulo,label] of MODULOS_PERMISSAO){
+    const p=permissoesAdmin.find(x=>x.usuario_id===u.id&&x.modulo===modulo);
+    if(!p?.visualizar)continue;
+    const acoes=ACOES_PERMISSAO.filter(a=>a!=='visualizar'&&p?.[a]);
+    let descricao='Leitura';
+    if(acoes.length===3)descricao='Completo';
+    else if(acoes.length)descricao=acoes.map(a=>a==='inserir'?'Inserir':a==='editar'?'Editar':'Excluir').join(' + ');
+    const cls=descricao==='Completo'?' admin-perm-total':'';
+    chips.push(`<span class="admin-perm-chip${cls}"><strong>${escapeHtml(label)}</strong> · ${escapeHtml(descricao)}</span>`);
+  }
+  return chips.length?`<div class="admin-permissoes-resumo">${chips.join('')}</div>`:'<span class="admin-perm-vazio">Nenhuma aba liberada</span>';
+}
 async function carregarUsuariosAdmin({renderizar=true}={}){
   if(!podeAdministrar())return [];
   if(usuariosAdminCarregando)return usuariosAdmin;
@@ -531,15 +555,18 @@ function renderAdministracao(){
       <td><select id="usr-ativo-${u.id}">
         <option value="true" ${u.ativo!==false?'selected':''}>Ativo</option>
         <option value="false" ${u.ativo===false?'selected':''}>Inativo</option>
-      </select><div class="status-usuario ${u.ativo===false?'inativo':''}">${u.ativo===false?'Bloqueado':'Liberado'}</div></td>
-      <td><div>${escapeHtml(formatarDataHora(u.updated_at||u.created_at))}</div><div class="muted">por ${escapeHtml(por)}</div></td>
+      </select></td>
+      <td>${resumoPermissoesUsuario(u)}</td>
+      <td class="admin-ultima"><div>${escapeHtml(formatarDataHora(u.updated_at||u.created_at))}</div><div class="muted">por ${escapeHtml(por)}</div></td>
       <td><div class="admin-acoes"><button class="action" onclick="salvarUsuarioAdmin('${u.id}')">Salvar</button></div></td>
     </tr>`;
-  }).join('') || `<tr><td colspan="5" class="muted">${usuariosAdminCarregando?'Carregando usuários...':'Nenhum usuário encontrado.'}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="muted">${usuariosAdminCarregando?'Carregando usuários...':'Nenhum usuário encontrado.'}</td></tr>`;
   return `<section>
     ${renderIdentidade('Administração','Usuários e permissões do sistema')}
     <div class="admin-toolbar"><div class="muted">Defina o perfil geral do usuário e, para Operadores, configure abaixo exatamente o que pode fazer em cada aba.</div><button class="icon" onclick="carregarUsuariosAdmin({renderizar:true})">↻ Atualizar lista</button></div>
-    <div class="admin-usuarios-wrap"><table class="usuarios-tabela"><thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Última alteração</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="admin-usuarios-wrap"><table class="usuarios-tabela">
+      <colgroup><col style="width:23%"><col style="width:12%"><col style="width:10%"><col style="width:31%"><col style="width:16%"><col style="width:8%"></colgroup>
+      <thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Permissões</th><th>Última alteração</th><th>Ações</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="admin-nota"><b>Proteção ativa:</b> o último administrador ativo não pode ser rebaixado nem desativado. Permissões e mudanças de perfil ficam registradas na auditoria do banco.</div>
   </section>${renderPermissoesAdmin()}`;
 }
