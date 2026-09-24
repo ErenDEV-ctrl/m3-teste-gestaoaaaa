@@ -1596,6 +1596,222 @@ function editItem(projetoId,itemId,campo,valor){
     }else{ if(!String(valor).trim()) throw new Error('Preencha o campo do item'); it[campo]=String(valor).trim(); }
   },'Item atualizado');
 }
+function adicionarItem(projetoId){
+  const p = state.projetos.find(x=>mesmoId(x.id,projetoId));
+  const nome = document.getElementById('novo-item-nome').value.trim();
+  const unidade = document.getElementById('novo-item-unidade').value;
+  const preco = parseFloat(document.getElementById('novo-item-preco').value) || 0;
+  const cota = parseInt(document.getElementById('novo-item-cota').value) || 0;
+  const depreciacaoValor = Number(document.getElementById('novo-item-depreciacao').value);
+  const depreciacaoUnidade = document.getElementById('novo-item-depreciacao-unidade').value;
+  if(!nome){ toast('Informe o nome do item'); return; }
+  if(!Number.isSafeInteger(depreciacaoValor)||depreciacaoValor<=0){toast('Informe a depreciação do item com um valor maior que zero.');return;}
+  if(!DURACAO_UNIDADES.includes(depreciacaoUnidade)){toast('Selecione dias, meses ou anos para a depreciação.');return;}
+  const itemId = state.nextItemId++;
+  p.itens.push({ itemId, nome, unidade, precoLicitado: preco, cota, saldo: cota, depreciacaoValor, depreciacaoUnidade });
+  persist(); render(); toast('Item adicionado ao centro de custo com depreciação própria');
+}
+function editProjeto(projetoId,campo,valor){
+  atualizarEstado(n=>{
+    const p=n.projetos.find(x=>mesmoId(x.id,projetoId)); if(!p) throw new Error('Centro de custo não encontrado');
+    p[campo]=validarCampo(campo,valor);
+  },'Centro de custo atualizado');
+}
+function escapeHtml(value){
+  return String(value ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function formatarDataBR(valor){
+  const texto = String(valor || '');
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/.exec(texto);
+  if(iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const br = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:$|[, ])/.exec(texto);
+  return br ? `${br[1].padStart(2,'0')}/${br[2].padStart(2,'0')}/${br[3]}` : texto;
+}
+function dataBRparaISO(valor){
+  const partes = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(valor).trim());
+  if(!partes) return null;
+  const dia=Number(partes[1]), mes=Number(partes[2]), ano=Number(partes[3]);
+  const teste = new Date(ano,mes-1,dia);
+  if(ano<1000 || teste.getFullYear()!==ano || teste.getMonth()!==mes-1 || teste.getDate()!==dia) return null;
+  return `${partes[3]}-${partes[2]}-${partes[1]}`;
+}
+function mascaraDataBR(input){
+  const n=input.value.replace(/\D/g,'').slice(0,8);
+  input.value=n.slice(0,2)+(n.length>2?'/'+n.slice(2,4):'')+(n.length>4?'/'+n.slice(4):'');
+}
+function renderMovimentacao(){
+  const tipoSelecionado=movEditId===null?movTipo:(state.lancamentos.find(l=>mesmoId(l.id,movEditId))?.tipo || movTipo);
+  const projetos = state.projetos.filter(p=>p.contratoId && state.contratos.some(c=>mesmoId(c.id,p.contratoId)));
+  const opcoes = projetos.map(p=>{
+    const c = state.contratos.find(c=>mesmoId(c.id,p.contratoId));
+    return `<option value="${escapeHtml(p.id)}" ${String(p.id)===movProjetoId?'selected':''}>${escapeHtml(c.numero)} — ${escapeHtml(p.nome)}</option>`;
+  }).join('');
+  const linhas = state.lancamentos.slice().sort((a,b)=>b.id-a.id).map(l=>{
+    const p = state.projetos.find(p=>mesmoId(p.id,l.projetoId));
+    const c = state.contratos.find(c=>c.id===p?.contratoId);
+    const it = p?.itens.find(it=>mesmoId(it.itemId,l.itemId));
+    return `<tr><td>${escapeHtml(formatarDataBR(l.data))}</td><td>${escapeHtml(it?.nome || 'Item removido')}</td>
+      <td>${escapeHtml(l.quantidade)}</td><td>${fmt(l.valorUnitario)}</td>
+      <td>${escapeHtml(c?.numero || p?.nome || 'Contrato removido')}</td>
+      <td>${l.tipo==='saida'?'Saída':'Entrada'}</td>
+      <td>${exibirSaldoLancamento(saldoHistoricoContrato(l))}</td>
+      <td>${alertaSaldoHistorico(l)}${excessoLancamento(l)>0?`<span class="badge badge-danger">⚠ Acima do previsto</span><div class="muted">Excedente total: ${fmt(excessoLancamento(l))}${l.precoLicitadoNoMomento != null?`<br>Previsto/un.: ${fmt(l.precoLicitadoNoMomento)}<br>Excedente/un.: ${fmt(excessoUnitario(l.valorUnitario,l.precoLicitadoNoMomento))}`:''}</div>`:'—'}</td>
+      <td><button class="action" onclick="editarLancamento(${arg(l.id)})">Editar</button> <button class="icon" onclick="excluirLancamento(${arg(l.id)})">Excluir</button></td></tr>`;
+  }).join('') || '<tr><td colspan="9" class="muted">Sem movimentações registradas.</td></tr>';
+  return `<section>${renderIdentidade('Movimentações')}<h2>${movEditId===null?'Lançamento de Itens':'Editar lançamento'}</h2>
+    <div class="row">
+      <div class="field">Contrato<select id="mov-contrato" onchange="atualizarItensMovimentacao()">${opcoes}</select></div>
+      <div class="field">Item<select id="mov-item" onchange="movItemId=this.value;atualizarAlertaPreco()"></select></div>
+      <div class="field">Tipo<select id="mov-tipo" onchange="movTipo=this.value;atualizarAlertaPreco()"><option value="entrada" ${tipoSelecionado==='entrada'?'selected':''}>Entrada</option><option value="saida" ${tipoSelecionado==='saida'?'selected':''}>Saída</option></select></div>
+      <div class="field">Quantidade<input id="mov-qtd" oninput="atualizarAlertaPreco()" type="number" step="1" min="1" value="1"></div>
+      <div class="field">Data da movimentação<input id="mov-data" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" aria-label="Data da movimentação, dia/mês/ano" oninput="mascaraDataBR(this)" value="${new Date().toLocaleDateString('pt-BR')}"></div>
+      <div class="field">Valor unitário (R$)<input id="mov-valor" oninput="atualizarAlertaPreco()" type="number" min="0" step="0.01" required></div>
+      <button class="action" onclick="registrarMovimentacao()" ${projetos.length?'':'disabled'}>${movEditId===null?'Registrar movimentação':'Salvar alterações'}</button>${movEditId!==null?'<button class="icon" onclick="cancelarEdicaoLancamento()">Cancelar edição</button>':''}
+    </div><div id="mov-alerta-preco" role="status" aria-live="polite"></div>${projetos.length?'':'<p class="muted">Cadastre um contrato com centro de custo para registrar movimentações.</p>'}
+  </section><section><div class="row" style="justify-content:space-between"><h2>Histórico de Lançamentos</h2>
+    <button class="action" onclick="exportarMovimentacoesCSV()">Exportar CSV</button></div>
+    <div class="overflow"><table><tr><th>Data</th><th>Item</th><th>Quantidade</th><th>Valor unitário</th><th>Contrato</th><th>Tipo</th><th>Saldo contratual após lançamento</th><th>Alertas</th><th></th></tr>${linhas}</table></div>
+  </section>`;
+}
+function atualizarItensMovimentacao(){
+  const projetoId = document.getElementById('mov-contrato')?.value || '';
+  if(movProjetoId !== projetoId) movItemId = '';
+  movProjetoId = projetoId;
+  const p = state.projetos.find(p=>String(p.id)===projetoId);
+  const select = document.getElementById('mov-item');
+  if(select){
+    select.innerHTML = (p?.itens || []).map(it=>`<option value="${escapeHtml(it.itemId)}" ${String(it.itemId)===movItemId?'selected':''}>${escapeHtml(it.nome)}</option>`).join('');
+    movItemId = select.value;
+  }
+  atualizarAlertaPreco();
+}
+function atualizarAlertaPreco(){
+  const alvo = document.getElementById('mov-alerta-preco');
+  if(!alvo) return;
+  const p = state.projetos.find(p=>String(p.id)===document.getElementById('mov-contrato')?.value);
+  const it = p?.itens.find(it=>String(it.itemId)===document.getElementById('mov-item')?.value);
+  const valor = document.getElementById('mov-valor')?.value;
+  const quantidade = Number(document.getElementById('mov-qtd')?.value);
+  const tipo=document.getElementById('mov-tipo')?.value || movTipo;
+  const anterior=movEditId===null?null:state.lancamentos.find(l=>mesmoId(l.id,movEditId));
+  const mesmoItem=anterior && mesmoId(anterior.projetoId,p?.id) && mesmoId(anterior.itemId,it?.itemId);
+  const precoBase=mesmoItem ? (anterior.precoLicitadoNoMomento ?? it?.precoLicitado) : it?.precoLicitado;
+  const excesso=it && valor!=='' ? excessoUnitario(valor,precoBase) : 0;
+  const mensagens=[];
+  if(excesso>0) mensagens.push('⚠ Valor acima do previsto em contrato: '+fmt(excesso)+' por unidade. Preço previsto: '+fmt(precoBase)+(quantidade>0?'. Excedente nesta movimentação: '+fmt(excesso*quantidade):''));
+  if(it && Number.isSafeInteger(quantidade) && quantidade>0){
+    const base=saldoItemContrato(p.id,it)-(mesmoItem?efeitoSaldo(anterior.tipo,anterior.quantidade):0);
+    const saldo=base+efeitoSaldo(tipo,quantidade);
+    if(saldo<0) mensagens.push('⚠ Saldo negativo: após o lançamento, o saldo será '+invNumero(saldo)+'.');
+    else if(saldo===0) mensagens.push('⚠ Saldo zerado após o lançamento.');
+    if(tipo==='saida' && quantidade>Number(it.cota)) mensagens.push('⚠ Quantidade superior à prevista no contrato ('+it.cota+').');
+  }
+  alvo.className=mensagens.length?'alerta-preco':'';
+  alvo.textContent=mensagens.join(' ');
+}
+function registrarMovimentacao(){
+  const projetoId = document.getElementById('mov-contrato')?.value;
+  const itemId = document.getElementById('mov-item')?.value;
+  const p = state.projetos.find(p=>String(p.id)===projetoId);
+  const contrato = state.contratos.find(c=>c.id===p?.contratoId);
+  const it = p?.itens.find(it=>String(it.itemId)===itemId);
+  const quantidade = Number(document.getElementById('mov-qtd').value);
+  const valorText = document.getElementById('mov-valor').value;
+  const valorUnitario = Number(valorText);
+  const data = dataBRparaISO(document.getElementById('mov-data').value);
+  const tipo=document.getElementById('mov-tipo')?.value;
+  if(!['entrada','saida'].includes(tipo)){ toast('Selecione Entrada ou Saída'); return; }
+  if(!p || !contrato || !it){ toast('Selecione contrato e item'); return; }
+  if(!Number.isSafeInteger(quantidade) || quantidade<=0){ toast('Informe uma quantidade inteira positiva'); return; }
+  const anterior=movEditId===null?null:state.lancamentos.find(l=>mesmoId(l.id,movEditId));
+  if(movEditId!==null && !anterior){ toast('Lançamento não encontrado'); return; }
+  const saldoAnterior = Number(it.saldo);
+  if(it.saldo === '' || it.saldo === null || !Number.isFinite(saldoAnterior)){ toast('Corrija o saldo do item no contrato antes de registrar'); return; }
+  
+  if(!data){ toast('Informe uma data válida no formato DD/MM/AAAA'); return; }
+  if(valorText==='' || !Number.isFinite(valorUnitario) || valorUnitario<0){ toast('Informe um valor unitário válido'); return; }
+  // Grava saldo e lançamento juntos; falha de gravação não altera o estado atual.
+  const proximo = JSON.parse(JSON.stringify(state));
+  if(anterior){
+    const origem=proximo.projetos.find(p=>mesmoId(p.id,anterior.projetoId))?.itens.find(it=>mesmoId(it.itemId,anterior.itemId));
+    if(!origem || !Number.isFinite(Number(origem.saldo))){ toast('Item original indisponível para edição'); return; }
+    origem.saldo=Number(origem.saldo)-efeitoSaldo(anterior.tipo,anterior.quantidade);
+    proximo.lancamentos=proximo.lancamentos.filter(l=>!mesmoId(l.id,anterior.id));
+  }
+  const destino = proximo.projetos.find(p=>String(p.id)===projetoId).itens.find(it=>String(it.itemId)===itemId);
+
+  const mesmoItem=anterior && mesmoId(anterior.projetoId,p.id) && mesmoId(anterior.itemId,it.itemId);
+  const precoBase=mesmoItem ? (anterior.precoLicitadoNoMomento ?? it.precoLicitado) : it.precoLicitado;
+  const saldoAntes=saldoItemContrato(projetoId,destino,proximo);
+  const {alertas}=aplicarLancamento(destino,tipo,quantidade,valorUnitario);
+  const variacao=calcVariacao(precoBase,valorUnitario,quantidade);
+  const saldoContratoApos=saldoAntes+efeitoSaldo(tipo,quantidade);
+  const alertasFinais=alertas.filter(a=>a!=='PRECO_ACIMA_LICITACAO' && a!=='SALDO_NEGATIVO' && a!=='SALDO_ZERADO');
+  if(saldoContratoApos<0)alertasFinais.push('SALDO_NEGATIVO');
+  else if(saldoContratoApos===0)alertasFinais.push('SALDO_ZERADO');
+  if(excessoUnitario(valorUnitario,precoBase)>0) alertasFinais.push('PRECO_ACIMA_LICITACAO');
+  proximo.lancamentos.push({id:anterior?anterior.id:gerarIdUnico('MOV'),projetoId:p.id,contratoId:contrato.id,itemId:it.itemId,tipo,
+    quantidade,valorUnitario,precoLicitadoNoMomento:precoBase,variacao,alertas:alertasFinais,data,
+    saldoAntes,saldoApos:saldoContratoApos,quantidadePrevistaNoMomento:Number(it.cota)});
+  if(!persist(proximo)) return;
+  state = proximo; movProjetoId = projetoId; movItemId = itemId; movTipo=tipo; movEditId=null;
+  render(); toast(alertasFinais.some(a=>a==='SALDO_NEGATIVO' || a==='QUANTIDADE_ACIMA_CONTRATO') ? '⚠ Lançamento salvo — alerta de saldo negativo' : alertasFinais.includes('SALDO_ZERADO') ? '⚠ Lançamento salvo — saldo zerado' : alertasFinais.includes('PRECO_ACIMA_LICITACAO') ? '⚠ Movimentação registrada com preço acima do previsto em contrato' : (tipo==='entrada'?'Entrada':'Saída') + ' registrada no contrato ' + contrato.numero);
+}
+function exportarMovimentacoesCSV(){
+  const cells = [['Data','Item','Quantidade','Valor unitário','Contrato','Tipo']];
+  for(const l of state.lancamentos){
+    const p=state.projetos.find(p=>mesmoId(p.id,l.projetoId));
+    const c=state.contratos.find(c=>c.id===p?.contratoId);
+    const it=p?.itens.find(it=>mesmoId(it.itemId,l.itemId));
+    cells.push([formatarDataBR(l.data),it?.nome||'Item removido',l.quantidade,
+      Number(l.valorUnitario).toFixed(2).replace('.',','),c?.numero||p?.nome||'Contrato removido',l.tipo==='saida'?'Saída':'Entrada']);
+  }
+  const csv='\uFEFF'+cells.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+  const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a'); link.href=url; link.download='movimentacoes.csv';
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function exibirSaldoLancamento(valor){
+  if(valor==null || valor==='' || !Number.isFinite(Number(valor)))return '—';
+  return '<span class="'+(Number(valor)<0?'saldo-negativo':'')+'">'+invNumero(valor)+'</span>';
+}
+function alertaSaldoHistorico(l){
+  const it=state.projetos.find(p=>mesmoId(p.id,l.projetoId))?.itens.find(it=>mesmoId(it.itemId,l.itemId));
+  const saldoCalculado=saldoHistoricoContrato(l);
+  const temSaldo=saldoCalculado!=null && Number.isFinite(saldoCalculado);
+  const saldo=temSaldo?saldoCalculado:null;
+  const acima=l.tipo==='saida' && Number(l.quantidade)>Number(l.quantidadePrevistaNoMomento ?? it?.cota);
+  const alerta=temSaldo ? (saldo<0?'<span class="badge badge-crit">⚠ Saldo negativo: '+invNumero(saldo)+'</span> ':saldo===0?'<span class="badge badge-crit">⚠ Saldo zerado</span> ':'') : (l.alertas || []).includes('SALDO_NEGATIVO')?'<span class="badge badge-crit">⚠ Alerta de saldo registrado</span> ':'';
+  return alerta+(acima?'<span class="badge badge-crit">⚠ Quantidade acima do previsto</span> ':'');
+}
+function editarLancamento(id){
+  const l=state.lancamentos.find(x=>mesmoId(x.id,id)); if(!l){ toast('Lançamento não encontrado'); return; }
+  movEditId=l.id; movProjetoId=String(l.projetoId); movItemId=String(l.itemId);
+  activeTab='movimentacao'; render();
+  document.getElementById('mov-contrato').value=String(l.projetoId); atualizarItensMovimentacao();
+  document.getElementById('mov-item').value=String(l.itemId);
+  document.getElementById('mov-tipo').value=l.tipo;
+  document.getElementById('mov-qtd').value=l.quantidade;
+  document.getElementById('mov-valor').value=l.valorUnitario;
+  document.getElementById('mov-data').value=formatarDataBR(l.data);
+  atualizarAlertaPreco(); document.getElementById('mov-qtd').focus();
+}
+function cancelarEdicaoLancamento(){ movEditId=null; render(); }
+function excluirLancamento(id){
+  const l=state.lancamentos.find(x=>mesmoId(x.id,id)); if(!l){ toast('Lançamento não encontrado'); return; }
+  pedirExclusao('Excluir esta movimentação e reverter a quantidade no saldo do item?',()=>{
+    const ok=atualizarEstado(n=>{
+      const registro=n.lancamentos.find(x=>mesmoId(x.id,id)); if(!registro) throw new Error('Lançamento não encontrado');
+      const it=n.projetos.find(p=>mesmoId(p.id,registro.projetoId))?.itens.find(it=>mesmoId(it.itemId,registro.itemId));
+      if(it){
+        if(!Number.isFinite(Number(it.saldo))) throw new Error('Corrija o saldo do item antes de excluir');
+        it.saldo=Number(it.saldo)-efeitoSaldo(registro.tipo,registro.quantidade);
+      }
+      n.lancamentos=n.lancamentos.filter(x=>!mesmoId(x.id,id));
+    },'Movimentação excluída; saldo atualizado');
+    if(ok && mesmoId(movEditId,id)){ movEditId=null; render(); }
+  });
+}
 function excluirItem(projetoId,itemId){
   pedirExclusao('Excluir este item e todos os lançamentos vinculados a ele? Os demais itens serão mantidos.',()=>atualizarEstado(n=>{
     const p=n.projetos.find(p=>mesmoId(p.id,projetoId)); if(!p) throw new Error('Centro de custo não encontrado');
