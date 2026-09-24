@@ -535,7 +535,8 @@ function resumoPermissoesUsuario(u){
 
   for(const [descricao,itens] of ordenados){
     let rotulo;
-    if(itens.length===acessos.length-1)rotulo='Demais';
+    const outros=[...grupos.entries()].filter(([d])=>d!==descricao);
+    if(itens.length===acessos.length-1 || (itens.length>=2 && outros.every(([,lista])=>lista.length===1)))rotulo='Demais';
     else if(itens.length===1)rotulo=itens[0].label;
     else rotulo=itens.map(x=>x.label).join(' + ');
     const cls=descricao==='Total'?' admin-perm-total':descricao==='Leitura'?' admin-perm-leitura':'';
