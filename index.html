@@ -52,6 +52,8 @@ main{max-width:1320px; margin:0 auto; padding:1.2rem; padding-bottom:3rem;}
 .status-contexto.critico{color:var(--danger);}
 .status-contexto.neutro{color:var(--muted);}
 .mov-status-preview{margin-top:.65rem;min-height:1rem;}
+.mov-acoes{display:flex;align-items:center;gap:.35rem;flex-wrap:nowrap;white-space:nowrap;}
+.mov-acoes .action,.mov-acoes .icon{flex:0 0 auto;}
 section{background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem; margin-bottom:1rem;}
 h2{font-size:1.02rem; margin:0 0 .7rem; color:var(--accent);}
 .overflow{overflow-x:auto;}
@@ -1666,14 +1668,14 @@ function renderMovimentacao(){
       <td>${l.tipo==='saida'?'Saída':'Entrada'}</td>
       <td>${exibirSaldoLancamento(saldoHistoricoContrato(l))}</td>
       <td>${alertaSaldoHistorico(l)}</td>
-      <td><button class="action" onclick="editarLancamento(${arg(l.id)})">Editar</button> <button class="icon" onclick="excluirLancamento(${arg(l.id)})">Excluir</button></td></tr>`;
+      <td><div class="mov-acoes"><button class="action" onclick="editarLancamento(${arg(l.id)})">Editar</button><button class="icon" onclick="excluirLancamento(${arg(l.id)})">Excluir</button></div></td></tr>`;
   }).join('') || '<tr><td colspan="9" class="muted">Sem movimentações registradas.</td></tr>';
   return `<section>${renderIdentidade('Movimentações')}<h2>${movEditId===null?'Lançamento de Itens':'Editar lançamento'}</h2>
     <div class="row">
-      <div class="field">Contrato<select id="mov-contrato" onchange="atualizarItensMovimentacao()">${opcoes}</select></div>
-      <div class="field">Item<select id="mov-item" onchange="movItemId=this.value;atualizarAlertaPreco()"></select></div>
+      <div class="field">Contrato<select id="mov-contrato" onchange="atualizarItensMovimentacao()"><option value="">Selecione</option>${opcoes}</select></div>
+      <div class="field">Item<select id="mov-item" onchange="movItemId=this.value;atualizarAlertaPreco()"><option value="">Selecione</option></select></div>
       <div class="field">Tipo<select id="mov-tipo" onchange="movTipo=this.value;atualizarAlertaPreco()"><option value="entrada" ${tipoSelecionado==='entrada'?'selected':''}>Entrada</option><option value="saida" ${tipoSelecionado==='saida'?'selected':''}>Saída</option></select></div>
-      <div class="field">Quantidade<input id="mov-qtd" oninput="atualizarAlertaPreco()" type="number" step="1" min="1" value="1"></div>
+      <div class="field">Quantidade<input id="mov-qtd" oninput="atualizarAlertaPreco()" type="number" step="1" min="1" placeholder="Informe"></div>
       <div class="field">Data da movimentação<input id="mov-data" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/AAAA" aria-label="Data da movimentação, dia/mês/ano" oninput="mascaraDataBR(this)" value="${new Date().toLocaleDateString('pt-BR')}"></div>
       <div class="field">Valor unitário (R$)<input id="mov-valor" oninput="atualizarAlertaPreco()" type="number" min="0" step="0.01" required></div>
       <button class="action" onclick="registrarMovimentacao()" ${projetos.length?'':'disabled'}>${movEditId===null?'Registrar movimentação':'Salvar alterações'}</button>${movEditId!==null?'<button class="icon" onclick="cancelarEdicaoLancamento()">Cancelar edição</button>':''}
@@ -1690,8 +1692,9 @@ function atualizarItensMovimentacao(){
   const p = state.projetos.find(p=>String(p.id)===projetoId);
   const select = document.getElementById('mov-item');
   if(select){
-    select.innerHTML = (p?.itens || []).map(it=>`<option value="${escapeHtml(it.itemId)}" ${String(it.itemId)===movItemId?'selected':''}>${escapeHtml(it.nome)}</option>`).join('');
-    movItemId = select.value;
+    select.innerHTML = '<option value="">Selecione</option>' + (p?.itens || []).map(it=>`<option value="${escapeHtml(it.itemId)}" ${String(it.itemId)===movItemId?'selected':''}>${escapeHtml(it.nome)}</option>`).join('');
+    if(movItemId && (p?.itens || []).some(it=>String(it.itemId)===String(movItemId))) select.value=String(movItemId);
+    else movItemId='';
   }
   atualizarAlertaPreco();
 }
@@ -1700,26 +1703,19 @@ function atualizarAlertaPreco(){
   if(!alvo) return;
   const p = state.projetos.find(p=>String(p.id)===document.getElementById('mov-contrato')?.value);
   const it = p?.itens.find(it=>String(it.itemId)===document.getElementById('mov-item')?.value);
-  const valor = document.getElementById('mov-valor')?.value;
-  const quantidade = Number(document.getElementById('mov-qtd')?.value);
+  const quantidadeTexto=document.getElementById('mov-qtd')?.value ?? '';
+  const quantidade = Number(quantidadeTexto);
   const tipo=document.getElementById('mov-tipo')?.value || movTipo;
   const anterior=movEditId===null?null:state.lancamentos.find(l=>mesmoId(l.id,movEditId));
   const mesmoItem=anterior && mesmoId(anterior.projetoId,p?.id) && mesmoId(anterior.itemId,it?.itemId);
-  const precoBase=mesmoItem ? (anterior.precoLicitadoNoMomento ?? it?.precoLicitado) : it?.precoLicitado;
-  const excesso=it && valor!=='' ? excessoUnitario(valor,precoBase) : 0;
   const status=[];
-  if(excesso>0){
-    status.push('<span class="status-contexto atencao">Preço acima do previsto: '+fmt(excesso)+' por unidade'+(quantidade>0?' · excedente total '+fmt(excesso*quantidade):'')+'</span>');
-  }
-  if(it && Number.isSafeInteger(quantidade) && quantidade>0){
+  if(it && quantidadeTexto!=='' && Number.isSafeInteger(quantidade) && quantidade>0){
     const base=saldoItemContrato(p.id,it)-(mesmoItem?efeitoSaldo(anterior.tipo,anterior.quantidade):0);
     const saldo=base+efeitoSaldo(tipo,quantidade);
     if(saldo<0) status.push('<span class="status-contexto critico">Saldo ficará negativo: '+invNumero(saldo)+'</span>');
     else if(saldo===0) status.push('<span class="status-contexto neutro">Saldo ficará zerado</span>');
     if(tipo==='saida' && quantidade>Number(it.cota)) status.push('<span class="status-contexto atencao">Quantidade acima do previsto: '+invNumero(it.cota)+'</span>');
-  }
-  if(it && valor!=='' && Number.isSafeInteger(quantidade) && quantidade>0 && status.length===0){
-    status.push('<span class="status-contexto ok">Movimentação dentro do previsto</span>');
+    if(status.length===0) status.push('<span class="status-contexto ok">Movimentação dentro do previsto</span>');
   }
   alvo.className='mov-status-preview';
   alvo.innerHTML=status.length?'<div class="status-stack">'+status.join('')+'</div>':'';
@@ -1769,8 +1765,8 @@ function registrarMovimentacao(){
     quantidade,valorUnitario,precoLicitadoNoMomento:precoBase,variacao,alertas:alertasFinais,data,
     saldoAntes,saldoApos:saldoContratoApos,quantidadePrevistaNoMomento:Number(it.cota)});
   if(!persist(proximo)) return;
-  state = proximo; movProjetoId = projetoId; movItemId = itemId; movTipo=tipo; movEditId=null;
-  render(); toast(alertasFinais.some(a=>a==='SALDO_NEGATIVO' || a==='QUANTIDADE_ACIMA_CONTRATO') ? '⚠ Lançamento salvo — alerta de saldo negativo' : alertasFinais.includes('SALDO_ZERADO') ? '⚠ Lançamento salvo — saldo zerado' : alertasFinais.includes('PRECO_ACIMA_LICITACAO') ? '⚠ Movimentação registrada com preço acima do previsto em contrato' : (tipo==='entrada'?'Entrada':'Saída') + ' registrada no contrato ' + contrato.numero);
+  state = proximo; movProjetoId=''; movItemId=''; movTipo=tipo; movEditId=null;
+  render(); toast(alertasFinais.some(a=>a==='SALDO_NEGATIVO' || a==='QUANTIDADE_ACIMA_CONTRATO') ? '⚠ Lançamento salvo — alerta de saldo negativo' : alertasFinais.includes('SALDO_ZERADO') ? '⚠ Lançamento salvo — saldo zerado' : (tipo==='entrada'?'Entrada':'Saída') + ' registrada no contrato ' + contrato.numero);
 }
 function exportarMovimentacoesCSV(){
   const cells = [['Data','Item','Quantidade','Valor unitário','Contrato','Tipo']];
@@ -1796,7 +1792,6 @@ function alertaSaldoHistorico(l){
   const temSaldo=saldoCalculado!=null && Number.isFinite(saldoCalculado);
   const saldo=temSaldo?saldoCalculado:null;
   const qtdAcima=l.tipo==='saida' && Number(l.quantidade)>Number(l.quantidadePrevistaNoMomento ?? it?.cota);
-  const excesso=excessoLancamento(l);
   const status=[];
   if(temSaldo){
     if(saldo<0) status.push('<span class="status-contexto critico">Saldo negativo: '+invNumero(saldo)+'</span>');
@@ -1805,10 +1800,8 @@ function alertaSaldoHistorico(l){
     status.push('<span class="status-contexto critico">Alerta de saldo registrado</span>');
   }
   if(qtdAcima) status.push('<span class="status-contexto atencao">Quantidade acima do previsto</span>');
-  if(excesso>0) status.push('<span class="status-contexto atencao">Preço acima do previsto</span>');
   if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
-  const detalhe=excesso>0?'<div class="muted" style="margin-top:.25rem">Excedente total: '+fmt(excesso)+(l.precoLicitadoNoMomento != null?'<br>Previsto/un.: '+fmt(l.precoLicitadoNoMomento)+' · Excedente/un.: '+fmt(excessoUnitario(l.valorUnitario,l.precoLicitadoNoMomento)):'')+'</div>':'';
-  return '<div class="status-stack" role="status">'+status.join('')+'</div>'+detalhe;
+  return '<div class="status-stack" role="status">'+status.join('')+'</div>';
 }
 function editarLancamento(id){
   const l=state.lancamentos.find(x=>mesmoId(x.id,id)); if(!l){ toast('Lançamento não encontrado'); return; }
