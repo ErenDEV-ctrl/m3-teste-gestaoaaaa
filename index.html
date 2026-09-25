@@ -658,6 +658,13 @@ main>section,.contrato-resumo>section,.cards>.card{
 .planilha-preview .acoes{display:flex;justify-content:flex-end;gap:.45rem;flex-wrap:wrap;margin-top:.85rem;}
 @media(max-width:720px){.contrato-acoes-planilha{align-items:stretch}.contrato-acoes-planilha button{flex:1 1 auto}.planilha-preview{padding:.8rem}}
 
+
+/* --- Pesquisa do Inventário Dinâmico --- */
+.inventario-pesquisa{display:flex;align-items:end;gap:.55rem;flex-wrap:wrap;margin:.65rem 0 .8rem;}
+.inventario-pesquisa .field{min-width:min(360px,100%);flex:1 1 320px;}
+.inventario-pesquisa-meta{display:flex;align-items:center;gap:.45rem;min-height:38px;font-size:.76rem;color:var(--muted);}
+.inventario-pesquisa-meta b{color:var(--text);}
+
 </style>
 <script>
 function definirTemaM3(tema){
@@ -2366,6 +2373,11 @@ function renderProjeto(p){
   const opcoesContratoVinculado='<option value="">Sem contrato vinculado</option>'+contratosDisponiveis.map(c=>`<option value="${escapeHtml(c.id)}" ${mesmoId(c.id,p.contratoId)?'selected':''}>${escapeHtml(c.numero)}</option>`).join('');
   const podeImportarPlanilha=podeAcao('centro_custo','inserir')||podeAcao('centro_custo','editar');
   const acoesPlanilha=`<div class="contrato-acoes-planilha">${podeImportarPlanilha?'<button class="action" onclick="abrirImportacaoPlanilha('+arg(p.id)+')">Importar planilha</button>':''}<button class="icon" onclick="exportarPlanilhaContrato(${arg(p.id)})">Exportar planilha</button><input id="importador-planilha-arquivo" type="file" accept=".xlsx,.xls,.csv" hidden onchange="processarArquivoPlanilha(event)"></div>`;
+  const chaveInventario=String(p.id).replace(/[^a-zA-Z0-9_-]/g,'_');
+  const buscaInventarioId='busca-inventario-dinamico-'+chaveInventario;
+  const tabelaInventarioId='tabela-inventario-dinamico-'+chaveInventario;
+  const contagemInventarioId='contagem-inventario-dinamico-'+chaveInventario;
+  const vazioInventarioId='vazio-inventario-dinamico-'+chaveInventario;
 
   const linhasItens = p.itens.map(original=>{
     const movimentosItem = lp.filter(l=>String(l.itemId)===String(original.itemId));
@@ -2382,7 +2394,9 @@ function renderProjeto(p){
     }
     if(status.length===0) status.push('<span class="status-contexto ok">Dentro do previsto</span>');
     const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
-    return `<tr>
+    const statusPesquisa=Number(it.saldo)<0?'saldo negativo':Number(it.saldo)===0?'saldo zerado':'dentro do previsto';
+    const textoPesquisa=normalizarTextoPlanilha([it.nome,it.unidade,statusPesquisa,it.precoLicitado,it.cota,it.saldo].join(' '));
+    return `<tr data-inventario-item="1" data-pesquisa="${escapeHtml(textoPesquisa)}">`;
       <td><input aria-label="Nome do item" value="${escapeHtml(it.nome)}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'nome',this.value)"></td>
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
       <td class="money"><span>R$</span><input type="number" step="0.01" value="${it.precoLicitado}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'precoLicitado',this.value)"></td>
@@ -2418,9 +2432,15 @@ function renderProjeto(p){
     ${renderPreviaImportacaoPlanilha(p)}
     ${renderCargaNI(p)}
     ${renderCargaPMB(p)}
-    <div class="overflow"><table>
-      <tr><th>Item</th><th>Unidade (SI)</th><th>Preço licitado</th><th>Qtd. Contratada</th><th>Depreciação</th><th>Saldo</th><th>Status</th><th>Ações</th></tr>
-      ${linhasItens}
+    <div class="inventario-pesquisa">
+      <label class="field">Pesquisar no inventário
+        <input id="${buscaInventarioId}" type="search" placeholder="Nome do item, unidade ou status" autocomplete="off" oninput="filtrarInventarioDinamico(${arg(p.id)})">
+      </label>
+      <div class="inventario-pesquisa-meta"><b id="${contagemInventarioId}">${p.itens.length}</b><span>de ${p.itens.length} item(ns)</span></div>
+    </div>
+    <div class="overflow"><table id="${tabelaInventarioId}">
+      <thead><tr><th>Item</th><th>Unidade (SI)</th><th>Preço licitado</th><th>Qtd. Contratada</th><th>Depreciação</th><th>Saldo</th><th>Status</th><th>Ações</th></tr></thead>
+      <tbody>${linhasItens}<tr id="${vazioInventarioId}" hidden><td colspan="8" class="muted">Nenhum item corresponde à pesquisa.</td></tr></tbody>
     </table></div>
     <hr class="sep">
     <div class="row">
@@ -2434,6 +2454,26 @@ function renderProjeto(p){
   </section>
 
 `;
+}
+
+
+function filtrarInventarioDinamico(projetoId){
+  const chave=String(projetoId).replace(/[^a-zA-Z0-9_-]/g,'_');
+  const campo=document.getElementById('busca-inventario-dinamico-'+chave);
+  const tabela=document.getElementById('tabela-inventario-dinamico-'+chave);
+  const contador=document.getElementById('contagem-inventario-dinamico-'+chave);
+  const vazio=document.getElementById('vazio-inventario-dinamico-'+chave);
+  if(!campo||!tabela)return;
+  const termo=normalizarTextoPlanilha(campo.value);
+  const linhas=Array.from(tabela.querySelectorAll('tbody tr[data-inventario-item="1"]'));
+  let visiveis=0;
+  linhas.forEach(linha=>{
+    const mostrar=!termo||String(linha.dataset.pesquisa||'').includes(termo);
+    linha.hidden=!mostrar;
+    if(mostrar)visiveis++;
+  });
+  if(contador)contador.textContent=String(visiveis);
+  if(vazio)vazio.hidden=visiveis!==0;
 }
 
 function editItem(projetoId,itemId,campo,valor){
