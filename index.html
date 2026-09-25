@@ -638,6 +638,26 @@ main>section,.contrato-resumo>section,.cards>.card{
 .status-nuvem-text{color:currentColor;font-weight:750;white-space:nowrap;}
 @media(max-width:720px){.m3-brand-logo{width:36px;height:36px;flex-basis:36px}.m3-brand-wordmark{font-size:1.42rem}}
 
+
+/* --- Importador inteligente de planilhas v1 --- */
+.contrato-acoes-planilha{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin:.1rem 0 .9rem;}
+.planilha-preview{margin:1rem 0;padding:1rem;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--border));border-radius:14px;background:color-mix(in srgb,var(--accent) 3%,var(--surface));box-shadow:var(--m3-shadow-sm);}
+.planilha-preview-topo{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-bottom:.85rem;}
+.planilha-preview-topo h3{margin:0 0 .2rem;font-size:.98rem;color:var(--text);}
+.planilha-resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.65rem;margin:.8rem 0;}
+.planilha-resumo>div{padding:.72rem .78rem;border:1px solid var(--border);border-radius:10px;background:var(--surface);}
+.planilha-resumo b{display:block;font-size:1.12rem;color:var(--text);}
+.planilha-aviso{padding:.65rem .75rem;border-left:3px solid var(--accent-2);background:color-mix(in srgb,var(--accent-2) 6%,transparent);border-radius:0 8px 8px 0;font-size:.78rem;color:var(--muted);margin:.65rem 0;}
+.planilha-aviso.critico{border-left-color:var(--danger);background:color-mix(in srgb,var(--danger) 6%,transparent);}
+.planilha-detalhes{margin:.65rem 0;border:1px solid var(--border);border-radius:10px;background:var(--surface);}
+.planilha-detalhes>summary{cursor:pointer;padding:.62rem .72rem;font-weight:700;font-size:.8rem;color:var(--text);}
+.planilha-detalhes>div{padding:0 .72rem .72rem;}
+.planilha-chip{display:inline-flex;align-items:center;padding:.15rem .42rem;border-radius:7px;border:1px solid var(--border);font-size:.69rem;font-weight:700;background:var(--bg);color:var(--muted);}
+.planilha-chip.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent;}
+.planilha-preview table{font-size:.79rem;}
+.planilha-preview .acoes{display:flex;justify-content:flex-end;gap:.45rem;flex-wrap:wrap;margin-top:.85rem;}
+@media(max-width:720px){.contrato-acoes-planilha{align-items:stretch}.contrato-acoes-planilha button{flex:1 1 auto}.planilha-preview{padding:.8rem}}
+
 </style>
 <script>
 function definirTemaM3(tema){
@@ -655,6 +675,7 @@ function definirTemaM3(tema){
 })();
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
 <div id="login-screen" class="login-screen">
@@ -1986,11 +2007,341 @@ async function importarCargaPMB(projetoId){
   finally{cargaPMBEmAndamento=false;render();}
 }
 
+
+// --- Importador inteligente de planilhas v1 ---
+let importacaoPlanilhaAtual=null;
+let importacaoProjetoId='';
+
+function normalizarTextoPlanilha(valor){
+  return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,' ').replace(/\s+/g,' ').trim().toLocaleLowerCase('pt-BR');
+}
+function numeroPlanilha(valor){
+  if(typeof valor==='number')return Number.isFinite(valor)?valor:null;
+  let s=String(valor ?? '').trim();
+  if(!s)return null;
+  s=s.replace(/R\$/gi,'').replace(/\s/g,'').replace(/[^0-9,.-]/g,'');
+  if(!s)return null;
+  if(s.includes(',')&&s.includes('.')){
+    if(s.lastIndexOf(',')>s.lastIndexOf('.'))s=s.replace(/\./g,'').replace(',','.');
+    else s=s.replace(/,/g,'');
+  }else if(s.includes(','))s=s.replace(',','.');
+  const n=Number(s);
+  return Number.isFinite(n)?n:null;
+}
+function unidadePlanilha(valor){
+  const u=normalizarTextoPlanilha(valor);
+  if(!u)return 'un';
+  if(['un','und','unid','unidade','unidades'].includes(u))return 'un';
+  if(['par','pares'].includes(u))return 'par';
+  if(['kg','quilograma','quilogramas'].includes(u))return 'kg';
+  if(['g','grama','gramas'].includes(u))return 'g';
+  if(['l','litro','litros'].includes(u))return 'L';
+  if(['ml','mililitro','mililitros'].includes(u))return 'mL';
+  if(['m','metro','metros'].includes(u))return 'm';
+  if(['cm','centimetro','centimetros'].includes(u))return 'cm';
+  if(['mm','milimetro','milimetros'].includes(u))return 'mm';
+  if(['m2','metro quadrado','metros quadrados'].includes(u))return 'm²';
+  if(['m3','metro cubico','metros cubicos'].includes(u))return 'm³';
+  return 'un';
+}
+function mapearCabecalhoPlanilha(linha){
+  const h=(linha||[]).map(normalizarTextoPlanilha);
+  const nome=h.findIndex(x=>x==='descricao'||x.startsWith('descricao ')||x==='especificacao'||x.startsWith('especificacao ')||x==='produto'||x.startsWith('produto '));
+  const quantidade=h.findIndex(x=>x==='quantidade'||x==='qtd contratada'||x.startsWith('quantidade contratada'));
+  const preco=h.findIndex(x=>x.includes('valor unitar')||x.includes('preco unitar')||x==='preco licitado');
+  const depreciacao=h.findIndex(x=>x.includes('depreciacao'));
+  const unidade=h.findIndex(x=>x==='unidade'||x.startsWith('unidade de medida'));
+  const observacao=h.findIndex(x=>x==='obs'||x.startsWith('observacao'));
+  const solicitada=h.findIndex(x=>x.startsWith('qtd solicitada')||x.startsWith('quant solicitada'));
+  return nome>=0&&quantidade>=0&&(preco>=0||depreciacao>=0)?{nome,quantidade,preco,depreciacao,unidade,observacao,solicitada}:null;
+}
+function extrairMetadadosAbaPlanilha(matriz){
+  const vigencias=[],municipios=[];
+  (matriz||[]).forEach(linha=>{
+    const normal=(linha||[]).map(normalizarTextoPlanilha);
+    normal.forEach((cel,idx)=>{
+      if(cel.includes('meses de execucao contratual')){
+        for(let j=idx+1;j<Math.min((linha||[]).length,idx+5);j++){
+          const n=numeroPlanilha(linha[j]);
+          if(Number.isSafeInteger(n)&&n>0){vigencias.push(n);break;}
+        }
+      }
+      if(cel==='municipio uf'||cel==='municipio'){
+        for(let j=idx+1;j<Math.min((linha||[]).length,idx+5);j++){
+          const t=String(linha[j]??'').trim();
+          if(t){municipios.push(t);break;}
+        }
+      }
+    });
+  });
+  return {vigencias,municipios};
+}
+function extrairItensAbaPlanilha(nomeAba,matriz){
+  const itens=[],tabelas=[],alertas=[];
+  for(let i=0;i<(matriz||[]).length;i++){
+    const mapa=mapearCabecalhoPlanilha(matriz[i]);
+    if(!mapa)continue;
+    let encontrados=0;
+    for(let j=i+1;j<matriz.length;j++){
+      if(mapearCabecalhoPlanilha(matriz[j]))break;
+      const linha=matriz[j]||[];
+      const nome=String(linha[mapa.nome]??'').replace(/\s+/g,' ').trim();
+      if(!nome){
+        if(!linha.some(v=>String(v??'').trim()))break;
+        continue;
+      }
+      const chave=normalizarTextoPlanilha(nome);
+      if(chave.startsWith('valor total')||chave==='total'||chave.startsWith('proposta segundo ano'))break;
+      const qtd=numeroPlanilha(linha[mapa.quantidade]);
+      if(qtd===null||qtd<0||!Number.isSafeInteger(qtd)){
+        alertas.push(nomeAba+'! linha '+(j+1)+': quantidade inválida em '+nome);
+        continue;
+      }
+      const preco=mapa.preco>=0?numeroPlanilha(linha[mapa.preco]):null;
+      const dep=mapa.depreciacao>=0?numeroPlanilha(linha[mapa.depreciacao]):null;
+      const depVal=Number.isSafeInteger(dep)&&dep>0?dep:null;
+      const unidadeOriginal=mapa.unidade>=0?linha[mapa.unidade]:null;
+      const solicitada=mapa.solicitada>=0?numeroPlanilha(linha[mapa.solicitada]):null;
+      itens.push({
+        nome,
+        unidade:unidadePlanilha(unidadeOriginal),
+        cota:qtd,
+        precoLicitado:preco!==null&&preco>=0?preco:0,
+        depreciacaoValor:depVal,
+        depreciacaoUnidade:'meses',
+        observacao:mapa.observacao>=0?String(linha[mapa.observacao]??'').trim():'',
+        solicitada:solicitada!==null&&solicitada>=0?solicitada:null,
+        fonte:{aba:nomeAba,linha:j+1},
+        unidadePadrao:!String(unidadeOriginal??'').trim(),
+        precoAusente:preco===null
+      });
+      encontrados++;
+    }
+    tabelas.push({linhaCabecalho:i+1,itens:encontrados});
+  }
+  return {itens,tabelas,alertas};
+}
+function consolidarItensPlanilha(candidatos){
+  const grupos=new Map();
+  (candidatos||[]).forEach(it=>{
+    const chave=normalizarTextoPlanilha(it.nome);
+    if(!chave)return;
+    if(!grupos.has(chave))grupos.set(chave,[]);
+    grupos.get(chave).push(it);
+  });
+  const itens=[],duplicados=[],divergencias=[];
+  grupos.forEach((grupo,chave)=>{
+    const base={...grupo[0],fontes:grupo.map(x=>x.fonte),repeticoes:grupo.length};
+    itens.push(base);
+    if(grupo.length>1){
+      duplicados.push({chave,nome:base.nome,ocorrencias:grupo.length,fontes:base.fontes});
+      const assinatura=x=>JSON.stringify([Number(x.cota),Number(x.precoLicitado),x.depreciacaoValor??null,x.unidade]);
+      if(new Set(grupo.map(assinatura)).size>1){
+        divergencias.push({chave,nome:base.nome,ocorrencias:grupo.map(x=>({fonte:x.fonte,cota:x.cota,precoLicitado:x.precoLicitado,depreciacaoValor:x.depreciacaoValor,unidade:x.unidade}))});
+      }
+    }
+  });
+  return {itens,duplicados,divergencias,totalIgnoradosDuplicidade:(candidatos||[]).length-itens.length};
+}
+function analisarMatrizesPlanilha(abas){
+  const candidatos=[],resumoAbas=[],alertas=[],vigencias=[],municipios=[];
+  let errosReferencia=0;
+  (abas||[]).forEach(({nome,matriz})=>{
+    let refs=0;
+    (matriz||[]).forEach(l=>(l||[]).forEach(v=>{if(String(v??'').trim()==='#REF!')refs++;}));
+    errosReferencia+=refs;
+    const ext=extrairItensAbaPlanilha(nome,matriz||[]);
+    const meta=extrairMetadadosAbaPlanilha(matriz||[]);
+    candidatos.push(...ext.itens);alertas.push(...ext.alertas);
+    vigencias.push(...meta.vigencias);municipios.push(...meta.municipios);
+    resumoAbas.push({nome,itens:ext.itens.length,tabelas:ext.tabelas.length,errosReferencia:refs,status:ext.itens.length?'Inventário reconhecido':'Consultada'});
+  });
+  const consolidado=consolidarItensPlanilha(candidatos);
+  return {
+    abas:resumoAbas,candidatos,
+    itens:consolidado.itens,duplicados:consolidado.duplicados,divergencias:consolidado.divergencias,
+    totalIgnoradosDuplicidade:consolidado.totalIgnoradosDuplicidade,
+    alertas,errosReferencia,
+    vigencias:[...new Set(vigencias)].sort((a,b)=>a-b),
+    municipios:[...new Set(municipios.map(x=>x.trim()).filter(Boolean))]
+  };
+}
+function planejarImportacaoPlanilha(s,projetoId,analise){
+  const p=(s.projetos||[]).find(x=>mesmoId(x.id,projetoId));
+  if(!p)throw Error('Centro de custo não encontrado.');
+  const novos=[],existentes=[],conflitos=[];
+  (analise?.itens||[]).forEach(it=>{
+    const chave=normalizarTextoPlanilha(it.nome);
+    const iguais=(p.itens||[]).filter(x=>normalizarTextoPlanilha(x.nome)===chave);
+    if(iguais.length>1){conflitos.push({item:it,motivo:'Há mais de um cadastro existente com este nome.'});return;}
+    if(iguais.length===1){existentes.push({item:it,existente:iguais[0]});return;}
+    novos.push(it);
+  });
+  return {projeto:p,novos,existentes,conflitos};
+}
+function abrirImportacaoPlanilha(projetoId){
+  if(!(podeAcao('centro_custo','inserir')||podeAcao('centro_custo','editar'))){toast('Seu perfil não permite importar itens para este contrato.');return;}
+  importacaoProjetoId=String(projetoId);
+  importacaoPlanilhaAtual=null;
+  const input=document.getElementById('importador-planilha-arquivo');
+  if(!input){toast('Não foi possível abrir o seletor de planilhas.');return;}
+  input.value='';
+  input.click();
+}
+async function processarArquivoPlanilha(evento){
+  const arquivo=evento?.target?.files?.[0];
+  if(!arquivo)return;
+  if(!globalThis.XLSX){toast('O leitor de planilhas não foi carregado. Atualize a página e tente novamente.');return;}
+  if(arquivo.size>25*1024*1024){toast('A planilha excede o limite de 25 MB para esta importação.');return;}
+  try{
+    const dados=await arquivo.arrayBuffer();
+    const livro=XLSX.read(dados,{type:'array',cellDates:true});
+    const abas=livro.SheetNames.map(nome=>({nome,matriz:XLSX.utils.sheet_to_json(livro.Sheets[nome],{header:1,defval:null,raw:true})}));
+    const analise=analisarMatrizesPlanilha(abas);
+    importacaoPlanilhaAtual={projetoId:importacaoProjetoId,arquivo:arquivo.name,tamanho:arquivo.size,analise};
+    render();
+    toast('Planilha analisada: '+analise.itens.length+' itens únicos encontrados.');
+  }catch(e){
+    console.error(e);
+    importacaoPlanilhaAtual=null;
+    toast('Não foi possível ler a planilha. Verifique se o arquivo é XLSX, XLS ou CSV válido.');
+  }
+}
+function cancelarImportacaoPlanilha(){
+  importacaoPlanilhaAtual=null;
+  importacaoProjetoId='';
+  render();
+}
+function renderPreviaImportacaoPlanilha(p){
+  const atual=importacaoPlanilhaAtual;
+  if(!atual||!mesmoId(atual.projetoId,p.id))return '';
+  const a=atual.analise;
+  const plano=planejarImportacaoPlanilha(state,p.id,a);
+  const usadas=a.abas.filter(x=>x.itens>0).length;
+  const linhas=plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${fmt(it.precoLicitado)}</td><td>${it.depreciacaoValor??'—'} ${it.depreciacaoValor?'meses':''}</td><td>${escapeHtml(it.fontes.map(f=>f.aba+' L'+f.linha).join(', '))}</td><td><span class="planilha-chip ok">Novo</span></td></tr>`).join('');
+  const existentes=plano.existentes.map(x=>`<tr><td>${escapeHtml(x.item.nome)}</td><td colspan="5" class="muted">Já existe neste contrato; o cadastro atual será preservado.</td><td><span class="planilha-chip">Ignorado</span></td></tr>`).join('');
+  const abas=a.abas.map(x=>`<tr><td>${escapeHtml(x.nome)}</td><td>${x.tabelas}</td><td>${x.itens}</td><td>${x.errosReferencia}</td><td><span class="planilha-chip ${x.itens?'ok':''}">${x.status}</span></td></tr>`).join('');
+  const duplicados=a.duplicados.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: ${x.ocorrencias} ocorrências — será mantida somente a primeira.</li>`).join('');
+  const divergencias=a.divergencias.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: registros repetidos possuem quantidade, preço, depreciação ou unidade diferentes; a primeira ocorrência foi mantida.</li>`).join('');
+  const vigencia=a.vigencias.length?`<div class="planilha-aviso">Informação contratual detectada: vigência de <b>${a.vigencias.join(' / ')} meses</b>. Nesta versão ela é apresentada para conferência e não altera automaticamente o contrato.</div>`:'';
+  const refs=a.errosReferencia?`<div class="planilha-aviso">Foram encontrados <b>${a.errosReferencia}</b> valores <code>#REF!</code> na pasta de trabalho. Eles são reportados, mas não bloqueiam itens válidos reconhecidos.</div>`:'';
+  const conflitoExistente=plano.conflitos.length?`<div class="planilha-aviso critico">Há ${plano.conflitos.length} item(ns) com cadastro duplicado já existente no M3. Esses itens não serão alterados.</div>`:'';
+  return `<div class="planilha-preview">
+    <div class="planilha-preview-topo"><div><h3>Prévia da importação</h3><div class="muted">${escapeHtml(atual.arquivo)} · nenhuma alteração foi gravada ainda</div></div><span class="planilha-chip ok">Prévia obrigatória</span></div>
+    <div class="planilha-resumo">
+      <div><span class="muted">Abas consultadas</span><b>${a.abas.length}</b></div>
+      <div><span class="muted">Abas com inventário</span><b>${usadas}</b></div>
+      <div><span class="muted">Linhas candidatas</span><b>${a.candidatos.length}</b></div>
+      <div><span class="muted">Itens únicos</span><b>${a.itens.length}</b></div>
+      <div><span class="muted">Duplicatas descartadas</span><b>${a.totalIgnoradosDuplicidade}</b></div>
+      <div><span class="muted">Novos no contrato</span><b>${plano.novos.length}</b></div>
+    </div>
+    ${vigencia}${refs}${conflitoExistente}
+    ${a.duplicados.length?`<details class="planilha-detalhes"><summary>Duplicidades encontradas (${a.duplicados.length} grupos)</summary><div><ul>${duplicados}</ul>${a.divergencias.length?`<p><b>Divergências em ${a.divergencias.length} grupo(s):</b></p><ul>${divergencias}</ul>`:''}</div></details>`:''}
+    <details class="planilha-detalhes"><summary>Abas analisadas</summary><div class="overflow"><table><tr><th>Aba</th><th>Tabelas reconhecidas</th><th>Itens</th><th>#REF!</th><th>Status</th></tr>${abas}</table></div></details>
+    <div class="overflow"><table><tr><th>Item</th><th>Unidade</th><th>Qtd. Contratada</th><th>Preço licitado</th><th>Depreciação</th><th>Origem</th><th>Status</th></tr>${linhas}${existentes}</table></div>
+    <div class="planilha-aviso">A importação cadastra somente o Inventário Dinâmico. Solicitações mensais e entregas são lidas para análise, mas não geram movimentações nesta versão.</div>
+    <div class="acoes"><button class="icon" onclick="cancelarImportacaoPlanilha()">Cancelar</button><button class="action" onclick="confirmarImportacaoPlanilha(${arg(p.id)})" ${!plano.novos.length?'disabled':''}>Importar ${plano.novos.length} item(ns) único(s)</button></div>
+  </div>`;
+}
+async function confirmarImportacaoPlanilha(projetoId){
+  const atual=importacaoPlanilhaAtual;
+  if(!atual||!mesmoId(atual.projetoId,projetoId)){toast('Selecione a planilha novamente.');return;}
+  if(!(podeAcao('centro_custo','inserir')||podeAcao('centro_custo','editar'))||!sessaoAtual||!nuvemPronta){toast('Aguarde a conexão e confira suas permissões.');return;}
+  if(gravacoesPendentes){toast('Aguarde a sincronização atual antes de importar.');return;}
+  try{
+    await carregarEstadoDaNuvem({silencioso:true,renderizar:false});
+    const plano=planejarImportacaoPlanilha(state,projetoId,atual.analise);
+    if(!plano.novos.length){toast('Nenhum item novo para importar.');importacaoPlanilhaAtual=null;render();return;}
+    const proximo=calcularContadores(clonar(state));
+    const destino=proximo.projetos.find(p=>mesmoId(p.id,projetoId));
+    const inseridos=plano.novos.map(it=>({
+      itemId:proximo.nextItemId++,
+      nome:it.nome,
+      unidade:it.unidade,
+      precoLicitado:Number(it.precoLicitado)||0,
+      cota:Number(it.cota)||0,
+      saldo:Number(it.cota)||0,
+      depreciacaoValor:it.depreciacaoValor??null,
+      depreciacaoUnidade:it.depreciacaoUnidade||'meses'
+    }));
+    destino.itens.push(...inseridos);
+    if(!persist(proximo))return;
+    state=proximo;
+    render();
+    await filaNuvem;
+    if(!nuvemPronta)throw Error('A gravação não pôde ser confirmada na nuvem.');
+    await carregarEstadoDaNuvem({silencioso:true,renderizar:false});
+    const destinoVerificado=state.projetos.find(p=>mesmoId(p.id,projetoId));
+    const falhas=inseridos.filter(it=>(destinoVerificado?.itens||[]).filter(x=>normalizarTextoPlanilha(x.nome)===normalizarTextoPlanilha(it.nome)).length!==1);
+    if(falhas.length)throw Error('A conferência pós-importação encontrou inconsistências em '+falhas.length+' item(ns).');
+    importacaoPlanilhaAtual=null;
+    importacaoProjetoId='';
+    render();
+    toast('Importação confirmada: '+inseridos.length+' item(ns) único(s), sem gerar movimentações.');
+  }catch(e){
+    console.error(e);
+    toast(e.message||'Não foi possível concluir a importação.');
+  }
+}
+function nomeArquivoSeguroPlanilha(valor){
+  const s=normalizarTextoPlanilha(valor).replace(/\s+/g,'-');
+  return s||'contrato';
+}
+function exportarPlanilhaContrato(projetoId){
+  if(!globalThis.XLSX){toast('O gerador de planilhas não foi carregado. Atualize a página.');return;}
+  const p=state.projetos.find(x=>mesmoId(x.id,projetoId));
+  if(!p){toast('Contrato não encontrado.');return;}
+  const c=state.contratos.find(x=>mesmoId(x.id,p.contratoId));
+  const movs=state.lancamentos.filter(l=>mesmoId(l.projetoId,p.id));
+  const resumo=resumoProjeto(p.itens,movs);
+  const livro=XLSX.utils.book_new();
+  const adicionar=(nome,linhas,larguras)=>{
+    const ws=XLSX.utils.aoa_to_sheet(linhas);
+    if(larguras)ws['!cols']=larguras.map(w=>({wch:w}));
+    XLSX.utils.book_append_sheet(livro,ws,nome);
+  };
+  adicionar('RESUMO',[
+    ['M3 — Exportação do contrato'],[],
+    ['Centro de Custo',p.nome],['Gestor',p.gestor],['Contrato',c?.numero||p.contratoId||''],
+    ['Vigência',c?(c.vigenciaValor+' '+c.vigenciaUnidade):''],
+    ['Itens no inventário',p.itens.length],['Movimentações',movs.length],
+    ['Valor previsto do inventário',p.itens.reduce((t,it)=>t+Number(it.cota)*Number(it.precoLicitado),0)],
+    ['Saldo financeiro',resumo.saldoFinanceiro],['Economia acumulada',resumo.economia],
+    ['Sobrecusto acumulado',resumo.perda],['Diferença acumulada',resumo.diferenca]
+  ],[30,34]);
+  adicionar('INVENTARIO DINAMICO',[
+    ['ITEM','DESCRIÇÃO','UNIDADE','QUANTIDADE','VALOR UNITÁRIO','DEPRECIAÇÃO','UNIDADE DEPRECIAÇÃO','SALDO'],
+    ...p.itens.map((it,i)=>[i+1,it.nome,it.unidade,it.cota,it.precoLicitado,it.depreciacaoValor??'',it.depreciacaoUnidade||'meses',saldoItemContrato(p.id,it,state)])
+  ],[8,42,14,14,18,14,22,12]);
+  adicionar('MOVIMENTACOES',[
+    ['Data','Item','Tipo','Quantidade','Valor unitário','Variação'],
+    ...movs.map(l=>[formatarDataBR(l.data),p.itens.find(it=>mesmoId(it.itemId,l.itemId))?.nome||'Item removido',l.tipo==='saida'?'Saída':'Entrada',l.quantidade,l.valorUnitario,l.variacao])
+  ],[14,42,12,14,18,18]);
+  adicionar('FINANCEIRO',[
+    ['Indicador','Valor'],
+    ['Valor previsto do inventário',p.itens.reduce((t,it)=>t+Number(it.cota)*Number(it.precoLicitado),0)],
+    ['Saldo financeiro do inventário',resumo.saldoFinanceiro],
+    ['Economia acumulada',resumo.economia],
+    ['Sobrecusto acumulado',resumo.perda],
+    ['Diferença acumulada',resumo.diferenca]
+  ],[34,22]);
+  adicionar('MODELO IMPORTACAO',[
+    ['ITEM','DESCRIÇÃO','QUANTIDADE','VALOR UNITÁRIO','DEPRECIAÇÃO','UNIDADE','OBS'],
+    [1,'Exemplo de item',10,25.5,12,'un','Preencha uma linha por item']
+  ],[8,42,16,18,16,14,40]);
+  const nome=nomeArquivoSeguroPlanilha(p.nome||c?.numero||'contrato');
+  XLSX.writeFile(livro,'M3-'+nome+'.xlsx',{compression:true});
+  toast('Planilha do contrato exportada.');
+}
+
 function renderProjeto(p){
   const lp = state.lancamentos.filter(l=>mesmoId(l.projetoId,p.id));
   const r = resumoProjeto(p.itens, lp);
   const opcoesUnidade = (sel)=> UNIDADES.map(u=>`<option value="${u}" ${u===sel?'selected':''}>${u}</option>`).join('');
   const contratoVinculado = state.contratos.find(c=>mesmoId(c.id,p.contratoId));
+  const podeImportarPlanilha=podeAcao('centro_custo','inserir')||podeAcao('centro_custo','editar');
+  const acoesPlanilha=`<div class="contrato-acoes-planilha">${podeImportarPlanilha?'<button class="action" onclick="abrirImportacaoPlanilha('+arg(p.id)+')">Importar planilha</button>':''}<button class="icon" onclick="exportarPlanilhaContrato(${arg(p.id)})">Exportar planilha</button><input id="importador-planilha-arquivo" type="file" accept=".xlsx,.xls,.csv" hidden onchange="processarArquivoPlanilha(event)"></div>`;
 
   const linhasItens = p.itens.map(original=>{
     const movimentosItem = lp.filter(l=>String(l.itemId)===String(original.itemId));
@@ -2021,7 +2372,7 @@ function renderProjeto(p){
   return `
   <div class="contrato-resumo">
   <section>
-    ${renderIdentidade(String(p.nome || '').trim() || contratoVinculado?.numero || 'Contrato')}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
+    ${renderIdentidade(String(p.nome || '').trim() || contratoVinculado?.numero || 'Contrato')}${acoesPlanilha}<h2>Dados do Contrato / Centro de Custo</h2><button class="icon" onclick="excluirCentroCusto(${arg(p.id)})">Excluir Centro de Custo</button>
     <div class="row">
       <div class="field">Nome<input value="${escapeHtml(p.nome)}" onchange="editProjeto(${arg(p.id)},'nome',this.value)"></div>
       <div class="field">Gestor<input value="${escapeHtml(p.gestor)}" onchange="editProjeto(${arg(p.id)},'gestor',this.value)"></div>
@@ -2041,8 +2392,8 @@ function renderProjeto(p){
   <section>
     <h2>Inventário Dinâmico</h2>
     <p class="muted">Saldo = Qtd. Contratada + entradas − saídas. O saldo acompanha as alterações da previsão e das movimentações.</p>
+    ${renderPreviaImportacaoPlanilha(p)}
     ${renderCargaNI(p)}
-    ${renderCargaEMBRAPA(p)}
     ${renderCargaPMB(p)}
     <div class="overflow"><table>
       <tr><th>Item</th><th>Unidade (SI)</th><th>Preço licitado</th><th>Qtd. Contratada</th><th>Depreciação</th><th>Saldo</th><th>Status</th><th>Ações</th></tr>
