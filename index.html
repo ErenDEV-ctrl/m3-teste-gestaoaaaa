@@ -675,6 +675,47 @@ main>section,.contrato-resumo>section,.cards>.card{
 .inv-geral-tabela .inv-acoes-inline{display:flex;gap:.25rem;align-items:center;}
 .inv-geral-tabela .inv-acoes-inline button{width:calc(50% - 2px);margin:0;}
 
+
+/* --- Documentos do Contrato: demo EMBRAPA --- */
+.doc-contrato-demo{padding:0;overflow:hidden;}
+.doc-contrato-demo details{border:0;}
+.doc-contrato-demo summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:1rem 1.05rem;cursor:pointer;background:color-mix(in srgb,var(--accent) 4%,var(--surface));}
+.doc-contrato-demo summary::-webkit-details-marker{display:none;}
+.doc-contrato-demo summary::after{content:"▾";font-size:.85rem;color:var(--muted);transition:transform .2s ease;}
+.doc-contrato-demo details:not([open]) summary::after{transform:rotate(-90deg);}
+.doc-contrato-titulo{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;}
+.doc-contrato-titulo strong{font-size:1rem;color:var(--accent);}
+.doc-contagem{font-size:.72rem;color:var(--muted);font-weight:600;}
+.doc-demo-chip{display:inline-flex;align-items:center;padding:.14rem .42rem;border-radius:999px;font-size:.67rem;font-weight:700;border:1px solid color-mix(in srgb,var(--accent-2) 45%,var(--border));color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 8%,var(--surface));}
+.doc-demo-chip.sessao{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--border));background:color-mix(in srgb,var(--accent) 6%,var(--surface));}
+.doc-conteudo{padding:0 1.05rem 1.05rem;}
+.doc-demo-aviso{margin:.15rem 0 .85rem;padding:.65rem .75rem;border-left:3px solid var(--accent-2);border-radius:0 8px 8px 0;background:color-mix(in srgb,var(--accent-2) 6%,transparent);font-size:.76rem;color:var(--muted);}
+.doc-toolbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin:.7rem 0;}
+.doc-toolbar .muted{font-size:.72rem;}
+.doc-lista{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface);}
+.doc-item{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:.7rem;padding:.72rem .78rem;border-bottom:1px solid var(--border);}
+.doc-item:last-child{border-bottom:0;}
+.doc-item:hover{background:color-mix(in srgb,var(--accent) 2.5%,var(--surface));}
+.doc-icone{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger);font-weight:800;font-size:.68rem;border:1px solid color-mix(in srgb,var(--danger) 20%,var(--border));}
+.doc-info{min-width:0;}
+.doc-info strong{display:block;color:var(--text);font-size:.82rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.doc-info span{display:block;margin-top:.16rem;color:var(--muted);font-size:.7rem;}
+.doc-acoes{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;justify-content:flex-end;}
+.doc-acoes button{padding:.34rem .55rem;font-size:.73rem;}
+.doc-vazio{padding:1rem;text-align:center;color:var(--muted);font-size:.8rem;}
+.doc-modal{position:fixed;inset:0;z-index:90;background:rgba(8,15,26,.72);display:flex;align-items:center;justify-content:center;padding:1rem;}
+.doc-modal[hidden]{display:none;}
+.doc-modal-card{width:min(1050px,96vw);height:min(820px,92vh);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden;}
+.doc-modal-topo{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.72rem .85rem;border-bottom:1px solid var(--border);background:var(--surface);}
+.doc-modal-topo strong{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.doc-modal-frame{width:100%;height:100%;border:0;background:#fff;}
+@media(max-width:760px){
+  .doc-item{grid-template-columns:38px minmax(0,1fr);gap:.55rem;}
+  .doc-item>.doc-demo-chip{grid-column:1/2;}
+  .doc-acoes{grid-column:1/-1;justify-content:flex-start;}
+  .doc-modal-card{width:100%;height:94vh;border-radius:12px;}
+}
+
 </style>
 <script>
 function definirTemaM3(tema){
@@ -693,6 +734,7 @@ function definirTemaM3(tema){
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 </head>
 <body>
 <div id="login-screen" class="login-screen">
@@ -2375,6 +2417,135 @@ function exportarPlanilhaContrato(projetoId){
   toast('Planilha do contrato exportada.');
 }
 
+
+// --- DEMO DOCUMENTOS EMBRAPA 2026-09-25 ---
+const DOCUMENTOS_TESTE_EMBRAPA=[
+  {id:'demo-contrato-assinado',nome:'Contrato_Assinado_EMBRAPA_DEMO.pdf',categoria:'Contrato assinado',data:'25/09/2026',tamanho:'PDF demonstrativo',linhas:['Documento fictício para teste visual do M3.','Contratante: EMBRAPA','Objeto: demonstração da área documental.','Situação: exemplo de contrato assinado.']},
+  {id:'demo-aditivo-01',nome:'Aditivo_01_EMBRAPA_DEMO.pdf',categoria:'1º Aditivo',data:'25/09/2026',tamanho:'PDF demonstrativo',linhas:['Documento fictício para teste visual do M3.','Finalidade: demonstrar histórico de aditivos.','Vigência adicional: exemplo sem valor jurídico.','Situação: documento de teste.']},
+  {id:'demo-termo-referencia',nome:'Termo_Referencia_EMBRAPA_DEMO.pdf',categoria:'Termo de Referência',data:'25/09/2026',tamanho:'PDF demonstrativo',linhas:['Documento fictício para teste visual do M3.','Conteúdo meramente ilustrativo.','Não representa documento real da EMBRAPA.','Uso exclusivo para avaliação da interface.']}
+];
+let documentosTesteSessao=[];
+let documentosTesteOcultos=new Set();
+let documentoTesteSeq=1;
+let documentoTesteUrlAtivo='';
+
+function projetoEhEmbrapa(p){
+  return normalizarTextoPlanilha(p?.nome||'')==='embrapa';
+}
+function chaveDocumentoTeste(projetoId){
+  return String(projetoId).replace(/[^a-zA-Z0-9_-]/g,'_');
+}
+function documentosTesteDoProjeto(projetoId){
+  const p=state.projetos.find(x=>mesmoId(x.id,projetoId));
+  if(!p||!projetoEhEmbrapa(p))return [];
+  return [
+    ...DOCUMENTOS_TESTE_EMBRAPA.filter(d=>!documentosTesteOcultos.has(d.id)).map(d=>({...d,origem:'ficticio',projetoId:p.id})),
+    ...documentosTesteSessao.filter(d=>mesmoId(d.projetoId,p.id))
+  ];
+}
+function documentoTestePorId(id,projetoId){
+  return documentosTesteDoProjeto(projetoId).find(d=>d.id===id)||null;
+}
+function criarBlobPdfDocumentoTeste(doc,projetoId){
+  if(doc?.blob)return doc.blob;
+  const JsPDF=globalThis.jspdf?.jsPDF;
+  if(!JsPDF)return null;
+  const p=state.projetos.find(x=>mesmoId(x.id,projetoId));
+  const contrato=state.contratos.find(c=>mesmoId(c.id,p?.contratoId));
+  const pdf=new JsPDF({unit:'mm',format:'a4'});
+  pdf.setFillColor(11,74,130);pdf.rect(0,0,210,30,'F');
+  pdf.setTextColor(255,255,255);pdf.setFont('helvetica','bold');pdf.setFontSize(16);pdf.text('M3 - GESTAO CONTRATUAL',20,15);
+  pdf.setFont('helvetica','normal');pdf.setFontSize(9);pdf.text('Documento ficticio para homologacao da area documental',20,22);
+  pdf.setTextColor(23,32,51);pdf.setFont('helvetica','bold');pdf.setFontSize(15);pdf.text(String(doc.categoria||'DOCUMENTO').toUpperCase()+' - DEMONSTRACAO',20,48);
+  pdf.setFontSize(10);pdf.text('Contrato: '+(contrato?.numero||p?.contratoId||'CT-DEMO'),20,57);
+  pdf.setFont('helvetica','normal');pdf.setFontSize(10);
+  let y=70;(doc.linhas||[]).forEach(l=>{pdf.text(String(l).normalize('NFD').replace(/[\u0300-\u036f]/g,''),20,y);y+=7;});
+  y+=5;pdf.setDrawColor(215,222,232);pdf.line(20,y,190,y);y+=12;
+  pdf.setFont('helvetica','bold');pdf.text('ASSINATURAS (FICTICIAS)',20,y);y+=16;
+  pdf.setFont('helvetica','normal');pdf.text('____________________________________',20,y);pdf.text('____________________________________',112,y);
+  y+=6;pdf.setFontSize(9);pdf.text('Representante da Contratante',20,y);pdf.text('Representante da Contratada',112,y);
+  pdf.setTextColor(225,231,239);pdf.setFont('helvetica','bold');pdf.setFontSize(28);pdf.text('DOCUMENTO FICTICIO - TESTE',38,205,{angle:35});
+  pdf.setTextColor(104,115,134);pdf.setFont('helvetica','normal');pdf.setFontSize(8);pdf.text('Gerado exclusivamente para teste visual e funcional do M3.',105,285,{align:'center'});
+  return pdf.output('blob');
+}
+function renderDocumentosTesteContrato(p){
+  if(!projetoEhEmbrapa(p))return '';
+  const docs=documentosTesteDoProjeto(p.id);
+  const chave=chaveDocumentoTeste(p.id);
+  const linhas=docs.map(d=>`<div class="doc-item">
+    <div class="doc-icone" aria-hidden="true">PDF</div>
+    <div class="doc-info"><strong title="${escapeHtml(d.nome)}">${escapeHtml(d.nome)}</strong><span>${escapeHtml(d.categoria)} · ${escapeHtml(d.data)} · ${escapeHtml(d.tamanho)}</span></div>
+    <span class="doc-demo-chip ${d.origem==='sessao'?'sessao':''}">${d.origem==='sessao'?'Sessão':'Fictício'}</span>
+    <div class="doc-acoes">
+      <button class="action" onclick="visualizarDocumentoTeste(${arg(d.id)},${arg(p.id)})">Visualizar</button>
+      <button class="icon" onclick="baixarDocumentoTeste(${arg(d.id)},${arg(p.id)})">Baixar</button>
+      <button class="icon" onclick="excluirDocumentoTeste(${arg(d.id)},${arg(p.id)})">Excluir</button>
+    </div>
+  </div>`).join('');
+  return `<section class="doc-contrato-demo" id="documentos-contrato-teste-${chave}">
+    <details open>
+      <summary><span class="doc-contrato-titulo"><strong>Documentos do Contrato</strong><span class="doc-contagem">${docs.length} arquivo(s)</span><span class="doc-demo-chip">Teste visual</span></span></summary>
+      <div class="doc-conteudo">
+        <div class="doc-demo-aviso"><b>Ambiente de teste.</b> Os três PDFs abaixo são fictícios. Arquivos anexados pelo botão de teste ficam somente nesta sessão do navegador e desaparecem ao atualizar a página. Nenhum documento real está sendo salvo no banco nesta etapa.</div>
+        <div class="doc-toolbar">
+          <div><button class="action" onclick="document.getElementById('doc-upload-${chave}').click()">+ Anexar PDF (teste)</button><input id="doc-upload-${chave}" type="file" accept="application/pdf,.pdf" hidden onchange="adicionarDocumentoTeste(event,${arg(p.id)})"></div>
+          <span class="muted">Teste: visualizar, baixar, anexar e excluir sem alterar contratos, inventário ou movimentações.</span>
+        </div>
+        <div class="doc-lista">${linhas||'<div class="doc-vazio">Nenhum documento de teste disponível.</div>'}</div>
+      </div>
+    </details>
+    <div class="doc-modal" id="doc-modal-${chave}" hidden onclick="if(event.target===this)fecharDocumentoTeste(${arg(p.id)})">
+      <div class="doc-modal-card">
+        <div class="doc-modal-topo"><strong id="doc-modal-titulo-${chave}">Visualização do documento</strong><button class="icon" onclick="fecharDocumentoTeste(${arg(p.id)})">Fechar</button></div>
+        <iframe class="doc-modal-frame" id="doc-modal-frame-${chave}" title="Visualização do PDF"></iframe>
+      </div>
+    </div>
+  </section>`;
+}
+function atualizarDocumentosTesteUI(projetoId){
+  const p=state.projetos.find(x=>mesmoId(x.id,projetoId));if(!p)return;
+  const el=document.getElementById('documentos-contrato-teste-'+chaveDocumentoTeste(projetoId));
+  if(el)el.outerHTML=renderDocumentosTesteContrato(p);
+}
+function visualizarDocumentoTeste(id,projetoId){
+  const doc=documentoTestePorId(id,projetoId);if(!doc){toast('Documento de teste não encontrado.');return;}
+  const blob=criarBlobPdfDocumentoTeste(doc,projetoId);if(!blob){toast('O gerador de PDF ainda não foi carregado. Atualize a página e tente novamente.');return;}
+  if(documentoTesteUrlAtivo)URL.revokeObjectURL(documentoTesteUrlAtivo);
+  documentoTesteUrlAtivo=URL.createObjectURL(blob);
+  const chave=chaveDocumentoTeste(projetoId),modal=document.getElementById('doc-modal-'+chave),frame=document.getElementById('doc-modal-frame-'+chave),titulo=document.getElementById('doc-modal-titulo-'+chave);
+  if(!modal||!frame)return;
+  if(titulo)titulo.textContent=doc.nome;
+  frame.src=documentoTesteUrlAtivo;modal.hidden=false;
+}
+function fecharDocumentoTeste(projetoId){
+  const chave=chaveDocumentoTeste(projetoId),modal=document.getElementById('doc-modal-'+chave),frame=document.getElementById('doc-modal-frame-'+chave);
+  if(frame)frame.src='about:blank';if(modal)modal.hidden=true;
+  if(documentoTesteUrlAtivo){URL.revokeObjectURL(documentoTesteUrlAtivo);documentoTesteUrlAtivo='';}
+}
+function baixarDocumentoTeste(id,projetoId){
+  const doc=documentoTestePorId(id,projetoId);if(!doc){toast('Documento de teste não encontrado.');return;}
+  const blob=criarBlobPdfDocumentoTeste(doc,projetoId);if(!blob){toast('O gerador de PDF ainda não foi carregado. Atualize a página e tente novamente.');return;}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=doc.nome;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);toast('Download do documento de teste iniciado.');
+}
+function tamanhoArquivoTeste(bytes){
+  const kb=Number(bytes||0)/1024;
+  return kb<1024?kb.toLocaleString('pt-BR',{maximumFractionDigits:1})+' KB':(kb/1024).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB';
+}
+function adicionarDocumentoTeste(evento,projetoId){
+  const arquivo=evento?.target?.files?.[0];if(!arquivo)return;
+  if(arquivo.type!=='application/pdf'&&!arquivo.name.toLowerCase().endsWith('.pdf')){toast('Neste teste, anexe somente arquivos PDF.');evento.target.value='';return;}
+  if(arquivo.size>10*1024*1024){toast('Neste teste, o PDF deve ter no máximo 10 MB.');evento.target.value='';return;}
+  documentosTesteSessao.push({id:'sessao-'+(documentoTesteSeq++),projetoId,nome:arquivo.name,categoria:'Anexo local de teste',data:new Date().toLocaleDateString('pt-BR'),tamanho:tamanhoArquivoTeste(arquivo.size),blob:arquivo,origem:'sessao'});
+  evento.target.value='';atualizarDocumentosTesteUI(projetoId);toast('PDF adicionado somente à sessão de teste.');
+}
+function excluirDocumentoTeste(id,projetoId){
+  const doc=documentoTestePorId(id,projetoId);if(!doc)return;
+  if(doc.origem==='sessao')documentosTesteSessao=documentosTesteSessao.filter(d=>d.id!==id);else documentosTesteOcultos.add(id);
+  fecharDocumentoTeste(projetoId);atualizarDocumentosTesteUI(projetoId);
+  toast('Documento removido da demonstração. Atualize a página para restaurar os documentos fictícios.');
+}
+
 function renderProjeto(p){
   const lp = state.lancamentos.filter(l=>mesmoId(l.projetoId,p.id));
   const r = resumoProjeto(p.itens, lp);
@@ -2437,6 +2608,8 @@ function renderProjeto(p){
     <p>Diferença acumulada: <span class="financeiro-chip ${r.diferenca<0?'sobrecusto':r.diferenca>0?'economia':'neutro'}">${fmtAssinado(r.diferenca)}</span></p>
   </section>
   </div>
+
+  ${renderDocumentosTesteContrato(p)}
 
   <section>
     <h2>Inventário Contratual</h2>
