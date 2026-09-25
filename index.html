@@ -665,6 +665,16 @@ main>section,.contrato-resumo>section,.cards>.card{
 .inventario-pesquisa-meta{display:flex;align-items:center;gap:.45rem;min-height:38px;font-size:.76rem;color:var(--muted);}
 .inventario-pesquisa-meta b{color:var(--text);}
 
+
+/* --- Edição inline do Inventário Geral --- */
+.inv-geral-tabela tr.inv-linha-edicao{height:auto;background:color-mix(in srgb,var(--accent) 3%,var(--surface));}
+.inv-geral-tabela tr.inv-linha-edicao input,
+.inv-geral-tabela tr.inv-linha-edicao select{width:100%;min-width:0;height:2rem;padding:.18rem .28rem;font-size:.74rem;}
+.inv-geral-tabela tr.inv-linha-edicao input[type=number]{width:100%;}
+.inv-geral-tabela tr.inv-linha-edicao td{vertical-align:top;}
+.inv-geral-tabela .inv-acoes-inline{display:flex;gap:.25rem;align-items:center;}
+.inv-geral-tabela .inv-acoes-inline button{width:calc(50% - 2px);margin:0;}
+
 </style>
 <script>
 function definirTemaM3(tema){
@@ -2788,10 +2798,28 @@ function invItensFiltrados(){
 }
 function invLinhas(){
   const duplicados=new Set(state.inventario.itens.filter((it,i,a)=>a.some((out,j)=>i!==j && out.produto===it.produto)).map(it=>it.produto));
-  return invItensFiltrados().map(it=>{const t=invTotais(it);return `<tr>
-    <td>${escapeHtml(it.produto)}${duplicados.has(it.produto)?`<div class="muted">${escapeHtml(it.id)}</div>`:''}${invDivergencia(it)?'<div class="muted">Saldo informado no anexo difere do cálculo.</div>':''}</td>
-    <td>${escapeHtml(it.categoria)}</td><td>${escapeHtml(it.unidade || '—')}</td><td>${invNumero(it.minimo)}</td><td>${invNumero(it.inicial)}</td><td>${invNumero(t.entradas)}</td><td>${invNumero(t.saidas)}</td><td><b>${invNumero(t.atual)}</b></td><td>${invStatus(it)}</td>
-    <td><button class="action" onclick="invEditarItem(${arg(it.id)})">Editar</button> <button class="icon" onclick="invExcluirItem(${arg(it.id)})">Excluir</button></td></tr>`;}).join('') || '<tr><td colspan="10" class="muted">Nenhum item encontrado.</td></tr>';
+  return invItensFiltrados().map(it=>{
+    const t=invTotais(it);
+    if(invEditItem!==null&&mesmoId(invEditItem,it.id)){
+      return `<tr class="inv-linha-edicao" data-inv-edit-id="${escapeHtml(it.id)}">
+        <td><input data-campo="produto" value="${escapeHtml(it.produto)}" aria-label="Produto">${duplicados.has(it.produto)?`<div class="muted">${escapeHtml(it.id)}</div>`:''}${invDivergencia(it)?'<div class="muted">Saldo informado no anexo difere do cálculo.</div>':''}</td>
+        <td><input data-campo="categoria" value="${escapeHtml(it.categoria)}" list="inv-categorias" aria-label="Categoria"></td>
+        <td><input data-campo="unidade" value="${escapeHtml(it.unidade||'')}" list="inv-unidades" aria-label="Unidade"></td>
+        <td><input data-campo="minimo" type="number" min="0" step="any" value="${it.minimo}" oninput="invAtualizarStatusLinha(${arg(it.id)})" aria-label="Estoque mínimo"></td>
+        <td><input data-campo="inicial" type="number" min="0" step="any" value="${it.inicial??''}" oninput="invRecalcularLinha(${arg(it.id)})" aria-label="Estoque inicial"></td>
+        <td><input data-campo="entradas" type="number" min="0" step="any" value="${t.entradas}" oninput="invRecalcularLinha(${arg(it.id)})" aria-label="Entradas totais"></td>
+        <td><input data-campo="saidas" type="number" min="0" step="any" value="${t.saidas}" oninput="invRecalcularLinha(${arg(it.id)})" aria-label="Saídas totais"></td>
+        <td><input data-campo="atual" type="number" step="any" value="${t.atual}" oninput="invAtualizarStatusLinha(${arg(it.id)})" aria-label="Saldo atual"></td>
+        <td data-status-inline>${invStatus(it)}</td>
+        <td><div class="inv-acoes-inline"><button class="action" onclick="invSalvarItemLinha(${arg(it.id)})">Salvar</button><button class="icon" onclick="invCancelarEdicaoLinha()">Cancelar</button></div></td>
+      </tr>`;
+    }
+    return `<tr>
+      <td>${escapeHtml(it.produto)}${duplicados.has(it.produto)?`<div class="muted">${escapeHtml(it.id)}</div>`:''}${invDivergencia(it)?'<div class="muted">Saldo informado no anexo difere do cálculo.</div>':''}</td>
+      <td>${escapeHtml(it.categoria)}</td><td>${escapeHtml(it.unidade || '—')}</td><td>${invNumero(it.minimo)}</td><td>${invNumero(it.inicial)}</td><td>${invNumero(t.entradas)}</td><td>${invNumero(t.saidas)}</td><td><b>${invNumero(t.atual)}</b></td><td>${invStatus(it)}</td>
+      <td><button class="action" onclick="invEditarItem(${arg(it.id)})">Editar</button> <button class="icon" onclick="invExcluirItem(${arg(it.id)})">Excluir</button></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="10" class="muted">Nenhum item encontrado.</td></tr>';
 }
 function invAjustarDezLinhas(){
   const caixa=document.querySelector?.('.inv-geral-tabela');
@@ -2809,59 +2837,112 @@ function invFiltrar(){
 }
 function renderInvGeral(){
   const categorias=[...new Set(state.inventario.itens.map(it=>it.categoria))].sort();
-  const it=state.inventario.itens.find(it=>mesmoId(it.id,invEditItem));
-  const totais=it?invTotais(it):{entradas:0,saidas:0,atual:0};
   return `<section><h2>Inventário Geral</h2><div class="row">
     <label class="field">Buscar produto<input id="inv-busca" value="${escapeHtml(invBusca)}" placeholder="Nome ou código" oninput="invFiltrar()"></label>
     <label class="field">Categoria<select id="inv-categoria" onchange="invFiltrar()"><option value="">Todas</option>${categorias.map(c=>`<option ${c===invCategoria?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select></label>
     <button class="action" onclick="invExportar('itens')">Exportar CSV</button><span class="muted" id="inv-contagem">${invItensFiltrados().length} de ${state.inventario.itens.length} itens</span></div>
-    <p class="muted">Clique em Editar para alterar os dados de qualquer coluna do item. Entradas e saídas incluem os totais de abertura e as movimentações. O status é calculado automaticamente.</p>
+    <p class="muted">Clique em Editar para alterar os dados diretamente na própria linha. Entradas e saídas incluem os totais de abertura e as movimentações; o histórico de lançamentos é preservado. O status é calculado automaticamente.</p>
     <div class="overflow inv-tabela inv-geral-tabela"><table><colgroup><col style="width:22%"><col style="width:10%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:7%"><col style="width:9%"><col style="width:10%"><col style="width:15%"></colgroup><thead><tr><th>Produto</th><th>Categoria</th><th>Unidade</th><th>Estoque mínimo</th><th>Estoque inicial</th><th>Entradas</th><th>Saídas</th><th>Saldo Atual</th><th>Status</th><th>Ações</th></tr></thead><tbody id="inv-linhas">${invLinhas()}</tbody></table></div>
-  </section><section id="inv-item-form"><h2>${it?'Editar item':'Adicionar item'}</h2><div class="row">
-    <label class="field">Produto<input id="inv-item-produto" value="${escapeHtml(it?.produto || '')}" required></label>
-    <label class="field">Categoria<input id="inv-item-categoria" value="${escapeHtml(it?.categoria || '')}" list="inv-categorias" required></label>
+  </section><section id="inv-item-form"><h2>Adicionar item</h2><div class="row">
+    <label class="field">Produto<input id="inv-item-produto" value="" required></label>
+    <label class="field">Categoria<input id="inv-item-categoria" value="" list="inv-categorias" required></label>
     <datalist id="inv-categorias">${categorias.map(c=>`<option value="${escapeHtml(c)}">`).join('')}</datalist>
-    <label class="field">Unidade<input id="inv-item-unidade" value="${escapeHtml(it?.unidade || '')}" list="inv-unidades" placeholder="Ex.: UN, PAR, PC"></label>
+    <label class="field">Unidade<input id="inv-item-unidade" value="" list="inv-unidades" placeholder="Ex.: UN, PAR, PC"></label>
     <datalist id="inv-unidades">${['UN','PAR','PC',...UNIDADES].map(u=>`<option value="${escapeHtml(u)}">`).join('')}</datalist>
-    <label class="field">Estoque mínimo<input id="inv-item-minimo" type="number" min="0" step="any" value="${it?.minimo ?? 0}"></label>
-    <label class="field">Estoque inicial<input id="inv-item-inicial" type="number" min="0" step="any" value="${it?(it.inicial ?? ''):0}" oninput="invRecalcularEdicao()"></label>
-    <label class="field">Entradas (total)<input id="inv-item-entradas" type="number" min="0" step="any" value="${totais.entradas}" oninput="invRecalcularEdicao()"></label>
-    <label class="field">Saídas (total)<input id="inv-item-saidas" type="number" min="0" step="any" value="${totais.saidas}" oninput="invRecalcularEdicao()"></label>
-    <label class="field">Saldo Atual<input id="inv-item-atual" type="number" step="any" value="${totais.atual}"></label>
-    <p class="muted">Alterar estoque inicial, entradas ou saídas recalcula a quantidade atual. Você também pode ajustar a quantidade atual diretamente. O histórico de movimentações é preservado.</p>
-    <button class="action" onclick="invSalvarItem()">${it?'Salvar alterações':'Adicionar item'}</button>${it?'<button class="icon" onclick="invEditItem=null;render()">Cancelar</button>':''}
+    <label class="field">Estoque mínimo<input id="inv-item-minimo" type="number" min="0" step="any" value="0"></label>
+    <label class="field">Estoque inicial<input id="inv-item-inicial" type="number" min="0" step="any" value="0" oninput="invRecalcularEdicao()"></label>
+    <label class="field">Entradas (total)<input id="inv-item-entradas" type="number" min="0" step="any" value="0" oninput="invRecalcularEdicao()"></label>
+    <label class="field">Saídas (total)<input id="inv-item-saidas" type="number" min="0" step="any" value="0" oninput="invRecalcularEdicao()"></label>
+    <label class="field">Saldo Atual<input id="inv-item-atual" type="number" step="any" value="0"></label>
+    <p class="muted">Use este formulário somente para cadastrar um novo item. A edição dos itens existentes é feita diretamente na tabela acima.</p>
+    <button class="action" onclick="invSalvarItem()">Adicionar item</button>
   </div></section>`;
 }
-function invEditarItem(id){invEditItem=id;render();document.getElementById('inv-item-form').scrollIntoView({block:'start',behavior:'smooth'});document.getElementById('inv-item-produto').focus();}
+function invLinhaEdicao(id){
+  return Array.from(document.querySelectorAll('#inv-linhas tr[data-inv-edit-id]')).find(linha=>mesmoId(linha.dataset.invEditId,id))||null;
+}
+function invEditarItem(id){
+  invEditItem=id;
+  const corpo=document.getElementById('inv-linhas');
+  if(corpo){corpo.innerHTML=invLinhas();invAjustarDezLinhas();}
+  else render();
+  const linha=invLinhaEdicao(id);
+  linha?.querySelector('[data-campo="produto"]')?.focus();
+}
+function invCancelarEdicaoLinha(){
+  invEditItem=null;
+  const corpo=document.getElementById('inv-linhas');
+  if(corpo){corpo.innerHTML=invLinhas();invAjustarDezLinhas();}
+  else render();
+}
+function invAtualizarStatusLinha(id){
+  const linha=invLinhaEdicao(id);if(!linha)return;
+  const minimo=Number(linha.querySelector('[data-campo="minimo"]')?.value);
+  const atual=Number(linha.querySelector('[data-campo="atual"]')?.value);
+  const alvo=linha.querySelector('[data-status-inline]');if(!alvo)return;
+  if(!Number.isFinite(atual)||!Number.isFinite(minimo)){alvo.innerHTML='<span class="badge badge-danger">Valor inválido</span>';return;}
+  alvo.innerHTML=atual<0?'<span class="badge badge-crit">Negativo</span>':atual===0?'<span class="badge badge-danger">Zerado</span>':atual<minimo?'<span class="badge badge-danger">Abaixo do mínimo</span>':'<span class="badge badge-ok">Normal</span>';
+}
+function invRecalcularLinha(id){
+  const linha=invLinhaEdicao(id);
+  const it=state.inventario.itens.find(it=>mesmoId(it.id,id));
+  if(!linha||!it)return;
+  const t=invTotais(it);
+  const inicialTexto=linha.querySelector('[data-campo="inicial"]')?.value??'';
+  const inicial=inicialTexto.trim()===''?0:Number(inicialTexto);
+  const entradas=Number(linha.querySelector('[data-campo="entradas"]')?.value);
+  const saidas=Number(linha.querySelector('[data-campo="saidas"]')?.value);
+  if([inicial,entradas,saidas].every(Number.isFinite)){
+    const atual=Number((t.atual+inicial-Number(it.inicial||0)+entradas-t.entradas-saidas+t.saidas).toFixed(6));
+    linha.querySelector('[data-campo="atual"]').value=atual;
+  }
+  invAtualizarStatusLinha(id);
+}
+function invSalvarItemLinha(id){
+  const linha=invLinhaEdicao(id);if(!linha){toast('Não foi possível localizar a linha em edição.');return;}
+  const ler=campo=>linha.querySelector('[data-campo="'+campo+'"]')?.value??'';
+  const produto=ler('produto').trim(),categoria=ler('categoria').trim(),unidade=ler('unidade').trim();
+  const campos=['minimo','inicial','entradas','saidas','atual'];const valores={};
+  for(const campo of campos){
+    const texto=ler(campo).trim();
+    const numero=texto===''&&campo==='inicial'?null:Number(texto);
+    if((texto===''&&campo!=='inicial')||(numero!==null&&(!Number.isFinite(numero)||(campo!=='atual'&&numero<0)))){toast('Informe quantidades válidas. Apenas a quantidade atual pode ser negativa.');return;}
+    valores[campo]=numero;
+  }
+  if(!produto||!categoria){toast('Informe produto e categoria');return;}
+  if(atualizarEstado(n=>{
+    const d=n.inventario;
+    const it=d.itens.find(it=>mesmoId(it.id,id));if(!it)throw Error('Item não encontrado');
+    const movimentos=d.movimentacoes.filter(m=>mesmoId(m.itemId,it.id));
+    const entradasMov=movimentos.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+Number(m.quantidade),0);
+    const saidasMov=movimentos.filter(m=>m.tipo==='saida').reduce((s,m)=>s+Number(m.quantidade),0);
+    if(valores.entradas<entradasMov||valores.saidas<saidasMov)throw Error('O total não pode ser menor que as movimentações registradas: entradas '+invNumero(entradasMov)+' e saídas '+invNumero(saidasMov)+'. Edite os lançamentos para reduzir esses valores.');
+    Object.assign(it,{produto,categoria,unidade,minimo:valores.minimo,inicial:valores.inicial,
+      entradasBase:Number((valores.entradas-entradasMov).toFixed(6)),
+      saidasBase:Number((valores.saidas-saidasMov).toFixed(6)),
+      atualBase:Number((valores.atual-entradasMov+saidasMov).toFixed(6))});
+  },'Item atualizado sem alterar o histórico de lançamentos')){
+    invEditItem=null;render();
+  }
+}
 function invRecalcularEdicao(){
-  const it=state.inventario.itens.find(it=>mesmoId(it.id,invEditItem));
-  const t=it?invTotais(it):{entradas:0,saidas:0,atual:0};
   const inicial=Number(document.getElementById('inv-item-inicial').value),entradas=Number(document.getElementById('inv-item-entradas').value),saidas=Number(document.getElementById('inv-item-saidas').value);
-  if([inicial,entradas,saidas].every(Number.isFinite))document.getElementById('inv-item-atual').value=Number((t.atual+inicial-Number(it?.inicial || 0)+entradas-t.entradas-saidas+t.saidas).toFixed(6));
+  if([inicial,entradas,saidas].every(Number.isFinite))document.getElementById('inv-item-atual').value=Number((inicial+entradas-saidas).toFixed(6));
 }
 function invSalvarItem(){
   const produto=document.getElementById('inv-item-produto').value.trim(),categoria=document.getElementById('inv-item-categoria').value.trim(),unidade=document.getElementById('inv-item-unidade').value.trim();
   const campos=['minimo','inicial','entradas','saidas','atual'];const valores={};
   for(const campo of campos){
     const texto=document.getElementById('inv-item-'+campo).value.trim();
-    const numero=texto==='' && campo==='inicial'?null:Number(texto);
-    if((texto==='' && campo!=='inicial') || (numero!==null && (!Number.isFinite(numero) || (campo!=='atual' && numero<0)))){toast('Informe quantidades válidas. Apenas a quantidade atual pode ser negativa.');return;}
+    const numero=texto===''&&campo==='inicial'?null:Number(texto);
+    if((texto===''&&campo!=='inicial')||(numero!==null&&(!Number.isFinite(numero)||(campo!=='atual'&&numero<0)))){toast('Informe quantidades válidas. Apenas a quantidade atual pode ser negativa.');return;}
     valores[campo]=numero;
   }
-  if(!produto || !categoria){toast('Informe produto e categoria');return;}
-  const editar=invEditItem;
+  if(!produto||!categoria){toast('Informe produto e categoria');return;}
   if(atualizarEstado(n=>{
-    const d=n.inventario;let it;
-    if(editar!==null){it=d.itens.find(it=>mesmoId(it.id,editar));if(!it)throw Error('Item não encontrado');}
-    const movimentos=it?d.movimentacoes.filter(m=>mesmoId(m.itemId,it.id)):[];
-    const entradasMov=movimentos.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+Number(m.quantidade),0);
-    const saidasMov=movimentos.filter(m=>m.tipo==='saida').reduce((s,m)=>s+Number(m.quantidade),0);
-    if(valores.entradas<entradasMov || valores.saidas<saidasMov)throw Error('O total não pode ser menor que as movimentações registradas: entradas '+invNumero(entradasMov)+' e saídas '+invNumero(saidasMov)+'. Edite os lançamentos para reduzir esses valores.');
-    const dados={produto,categoria,unidade,minimo:valores.minimo,inicial:valores.inicial,
-      entradasBase:Number((valores.entradas-entradasMov).toFixed(6)),saidasBase:Number((valores.saidas-saidasMov).toFixed(6)),atualBase:Number((valores.atual-entradasMov+saidasMov).toFixed(6))};
-    if(it)Object.assign(it,dados);
-    else d.itens.push({id:gerarIdUnico('INV'),...dados,origem:null});
-  },'Todas as informações do item foram salvas')){invEditItem=null;render();}
+    n.inventario.itens.push({id:gerarIdUnico('INV'),produto,categoria,unidade,minimo:valores.minimo,inicial:valores.inicial,
+      entradasBase:Number(valores.entradas.toFixed(6)),saidasBase:Number(valores.saidas.toFixed(6)),atualBase:Number(valores.atual.toFixed(6)),origem:null});
+  },'Item adicionado ao inventário')){invEditItem=null;render();}
 }
 function invExcluirItem(id){
   const possui=state.inventario.movimentacoes.some(m=>mesmoId(m.itemId,id));
