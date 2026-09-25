@@ -2396,7 +2396,7 @@ function renderProjeto(p){
     const alerta = '<div class="status-stack" role="status">'+status.join('')+'</div>';
     const statusPesquisa=Number(it.saldo)<0?'saldo negativo':Number(it.saldo)===0?'saldo zerado':'dentro do previsto';
     const textoPesquisa=normalizarTextoPlanilha([it.nome,it.unidade,statusPesquisa,it.precoLicitado,it.cota,it.saldo].join(' '));
-    return `<tr data-inventario-item="1" data-pesquisa="${escapeHtml(textoPesquisa)}">`;
+    return `<tr data-inventario-item="1" data-pesquisa="${escapeHtml(textoPesquisa)}">
       <td><input aria-label="Nome do item" value="${escapeHtml(it.nome)}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'nome',this.value)"></td>
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
       <td class="money"><span>R$</span><input type="number" step="0.01" value="${it.precoLicitado}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'precoLicitado',this.value)"></td>
