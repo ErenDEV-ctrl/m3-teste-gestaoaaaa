@@ -659,7 +659,7 @@ main>section,.contrato-resumo>section,.cards>.card{
 @media(max-width:720px){.contrato-acoes-planilha{align-items:stretch}.contrato-acoes-planilha button{flex:1 1 auto}.planilha-preview{padding:.8rem}}
 
 
-/* --- Pesquisa do Inventário Dinâmico --- */
+/* --- Pesquisa do Inventário Contratual --- */
 .inventario-pesquisa{display:flex;align-items:end;gap:.55rem;flex-wrap:wrap;margin:.65rem 0 .8rem;}
 .inventario-pesquisa .field{min-width:min(360px,100%);flex:1 1 320px;}
 .inventario-pesquisa-meta{display:flex;align-items:center;gap:.45rem;min-height:38px;font-size:.76rem;color:var(--muted);}
@@ -2269,7 +2269,7 @@ function renderPreviaImportacaoPlanilha(p){
     ${a.duplicados.length?`<details class="planilha-detalhes"><summary>Duplicidades encontradas (${a.duplicados.length} grupos)</summary><div><ul>${duplicados}</ul>${a.divergencias.length?`<p><b>Divergências em ${a.divergencias.length} grupo(s):</b></p><ul>${divergencias}</ul>`:''}</div></details>`:''}
     <details class="planilha-detalhes"><summary>Abas analisadas</summary><div class="overflow"><table><tr><th>Aba</th><th>Tabelas reconhecidas</th><th>Itens</th><th>#REF!</th><th>Status</th></tr>${abas}</table></div></details>
     <div class="overflow"><table><tr><th>Item</th><th>Unidade</th><th>Qtd. Contratada</th><th>Preço licitado</th><th>Depreciação</th><th>Origem</th><th>Status</th></tr>${linhas}${existentes}</table></div>
-    <div class="planilha-aviso">A importação cadastra somente o Inventário Dinâmico. Solicitações mensais e entregas são lidas para análise, mas não geram movimentações nesta versão.</div>
+    <div class="planilha-aviso">A importação cadastra somente o Inventário Contratual. Solicitações mensais e entregas são lidas para análise, mas não geram movimentações nesta versão.</div>
     <div class="acoes"><button class="icon" onclick="cancelarImportacaoPlanilha()">Cancelar</button><button class="action" onclick="confirmarImportacaoPlanilha(${arg(p.id)})" ${!plano.novos.length?'disabled':''}>Importar ${plano.novos.length} item(ns) único(s)</button></div>
   </div>`;
 }
@@ -2428,7 +2428,7 @@ function renderProjeto(p){
   </div>
 
   <section>
-    <h2>Inventário Dinâmico</h2>
+    <h2>Inventário Contratual</h2>
     ${renderPreviaImportacaoPlanilha(p)}
     ${renderCargaNI(p)}
     ${renderCargaPMB(p)}
