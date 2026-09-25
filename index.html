@@ -1410,7 +1410,7 @@ function calcularContadores(s){
   const seqCt=(s.contratos||[]).map(c=>String(c.id).match(/^CT-(\d+)$/)).filter(Boolean).map(m=>Number(m[1]));
   s.nextItemId=Math.max(-1,...idsItens)+1;
   s.nextLancamentoId=Math.max(0,...idsLanc)+1;
-  s.nextContratoSeq=Math.max(0,...seqCt,(s.contratos||[]).length)+1;
+  s.nextContratoSeq=Math.max(0,...seqCt)+1;
   const inv=s.inventario;
   const pItem=(inv.itens||[]).map(x=>Number(String(x.id).match(/INV-(\d+)/)?.[1])).filter(Number.isFinite);
   const pCc=(inv.centros||[]).map(x=>Number(String(x.id).match(/ICC-(\d+)/)?.[1])).filter(Number.isFinite);
@@ -1618,6 +1618,10 @@ function fmtAssinado(n){
   return sinal+'R$ '+Math.abs(valor).toFixed(2).replace('.',',');
 }
 
+function proximoContratoSequencial(contratos=state.contratos){
+  const numeros=(contratos||[]).map(c=>String(c.id||'').match(/^CT-(\d+)$/)).filter(Boolean).map(m=>Number(m[1])).filter(Number.isFinite);
+  return Math.max(0,...numeros)+1;
+}
 function generateProjetoId(){
   const usadas = state.projetos.map(p=>p.id);
   let i=0;
@@ -1758,9 +1762,10 @@ function editContrato(id,campo,valor){
   },'Contrato atualizado');
 }
 function novoContrato(){
-  const seq = state.nextContratoSeq++;
+  const seq = proximoContratoSequencial(state.contratos);
   const id = 'CT-' + String(seq).padStart(3,'0');
   const numero = id + '/' + new Date().getFullYear();
+  state.nextContratoSeq=seq+1;
   state.contratos.push({id, numero, vigenciaValor:12, vigenciaUnidade:'meses', reajuste:'', reequilibrio:''});
   const p = criarCentroCusto('Centro de Custo — ' + numero, '', id);
   persist(); setTab(p.id);
@@ -2340,6 +2345,8 @@ function renderProjeto(p){
   const r = resumoProjeto(p.itens, lp);
   const opcoesUnidade = (sel)=> UNIDADES.map(u=>`<option value="${u}" ${u===sel?'selected':''}>${u}</option>`).join('');
   const contratoVinculado = state.contratos.find(c=>mesmoId(c.id,p.contratoId));
+  const contratosDisponiveis=state.contratos.filter(c=>mesmoId(c.id,p.contratoId)||!state.projetos.some(out=>!mesmoId(out.id,p.id)&&mesmoId(out.contratoId,c.id)));
+  const opcoesContratoVinculado='<option value="">Sem contrato vinculado</option>'+contratosDisponiveis.map(c=>`<option value="${escapeHtml(c.id)}" ${mesmoId(c.id,p.contratoId)?'selected':''}>${escapeHtml(c.numero)}</option>`).join('');
   const podeImportarPlanilha=podeAcao('centro_custo','inserir')||podeAcao('centro_custo','editar');
   const acoesPlanilha=`<div class="contrato-acoes-planilha">${podeImportarPlanilha?'<button class="action" onclick="abrirImportacaoPlanilha('+arg(p.id)+')">Importar planilha</button>':''}<button class="icon" onclick="exportarPlanilhaContrato(${arg(p.id)})">Exportar planilha</button><input id="importador-planilha-arquivo" type="file" accept=".xlsx,.xls,.csv" hidden onchange="processarArquivoPlanilha(event)"></div>`;
 
@@ -2376,7 +2383,7 @@ function renderProjeto(p){
     <div class="row">
       <div class="field">Nome<input value="${escapeHtml(p.nome)}" onchange="editProjeto(${arg(p.id)},'nome',this.value)"></div>
       <div class="field">Gestor<input value="${escapeHtml(p.gestor)}" onchange="editProjeto(${arg(p.id)},'gestor',this.value)"></div>
-      <div class="field">Contrato vinculado<input value="${escapeHtml(p.contratoId)}" onchange="editProjeto(${arg(p.id)},'contratoId',this.value)"></div>
+      <div class="field">Contrato vinculado<select onchange="editProjeto(${arg(p.id)},'contratoId',this.value)">${opcoesContratoVinculado}</select></div>
       ${contratoVinculado?`<div class="field">Vigência do contrato<div class="duracao-editor"><input type="number" min="1" step="1" value="${contratoVinculado.vigenciaValor}" onchange="editContrato(${arg(contratoVinculado.id)},'vigenciaValor',this.value)"><select onchange="editContrato(${arg(contratoVinculado.id)},'vigenciaUnidade',this.value)">${opcoesDuracaoUnidade(contratoVinculado.vigenciaUnidade)}</select></div></div>`:'<div class="field">Vigência do contrato<span class="muted">Sem contrato vinculado</span></div>'}
     </div>
   </section>
@@ -2451,6 +2458,13 @@ function adicionarItem(projetoId){
 function editProjeto(projetoId,campo,valor){
   atualizarEstado(n=>{
     const p=n.projetos.find(x=>mesmoId(x.id,projetoId)); if(!p) throw new Error('Centro de custo não encontrado');
+    if(campo==='contratoId'){
+      const contratoId=String(valor||'').trim();
+      if(contratoId && !n.contratos.some(c=>mesmoId(c.id,contratoId))) throw new Error('Selecione um contrato existente.');
+      if(contratoId && n.projetos.some(out=>!mesmoId(out.id,projetoId)&&mesmoId(out.contratoId,contratoId))) throw new Error('Este contrato já está vinculado a outro centro de custo.');
+      p.contratoId=contratoId;
+      return;
+    }
     p[campo]=validarCampo(campo,valor);
   },'Centro de custo atualizado');
 }
