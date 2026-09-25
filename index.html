@@ -1692,6 +1692,7 @@ function setTab(id){
   if(id==='administracao')carregarUsuariosAdmin({renderizar:true});
 }
 function render(){
+  invCapturarPosicaoGeral();
   if(activeTab==='contratos')activeTab='dashboard';
   if(!podeAcessarAba(activeTab))activeTab=primeiraAbaPermitida();
   renderNav();
@@ -1699,7 +1700,7 @@ function render(){
   if(!activeTab){main.innerHTML='<section><h2>Acesso não configurado</h2><p class="muted">Seu usuário não possui nenhuma aba liberada. Procure o administrador.</p></section>';return;}
   if(activeTab==='dashboard')main.innerHTML=renderDashboard();
   else if(activeTab==='contratos')main.innerHTML=renderContratos();
-  else if(activeTab==='inventario'){main.innerHTML=renderInventario();if(invTela==='movimentacao')invAlertaMov();if(invTela==='geral')invAjustarDezLinhas();}
+  else if(activeTab==='inventario'){main.innerHTML=renderInventario();if(invTela==='movimentacao')invAlertaMov();if(invTela==='geral'){invAjustarDezLinhas();invRestaurarPosicaoGeral();}}
   else if(activeTab==='movimentacao'){main.innerHTML=renderMovimentacao();atualizarItensMovimentacao();}
   else if(activeTab==='administracao')main.innerHTML=renderAdministracao();
   else{
@@ -2763,6 +2764,29 @@ function seedInventario(){
 }
 let invTela='inicio', invBusca='', invCategoria='', invEditItem=null, invEditCentro=null, invEditMov=null;
 let invMovCentro='', invMovItem='', invMovTipo='saida';
+let invPosicaoGeral={top:0,left:0,windowY:0};
+
+function invCapturarPosicaoGeral(){
+  if(activeTab!=='inventario'||invTela!=='geral')return;
+  const caixa=document.querySelector?.('.inv-geral-tabela');
+  if(!caixa)return;
+  invPosicaoGeral={
+    top:Number(caixa.scrollTop)||0,
+    left:Number(caixa.scrollLeft)||0,
+    windowY:Number(window.scrollY)||0
+  };
+}
+function invRestaurarPosicaoGeral(){
+  if(activeTab!=='inventario'||invTela!=='geral')return;
+  const pos={...invPosicaoGeral};
+  requestAnimationFrame(()=>{
+    const caixa=document.querySelector?.('.inv-geral-tabela');
+    if(!caixa)return;
+    caixa.scrollTop=pos.top;
+    caixa.scrollLeft=pos.left;
+    window.scrollTo({top:pos.windowY,left:0,behavior:'auto'});
+  });
+}
 function invTotais(item, dados=state.inventario){
   const movimentos=dados.movimentacoes.filter(m=>mesmoId(m.itemId,item.id));
   const entradas=movimentos.filter(m=>m.tipo==='entrada').reduce((s,m)=>s+Number(m.quantidade),0);
@@ -2775,7 +2799,11 @@ function invStatus(item){
 }
 function invDivergencia(item){return item.origem && Number(item.origem.inicial || 0)+Number(item.origem.entradas)-Number(item.origem.saidas)!==Number(item.origem.atual);}
 function invNumero(valor){return valor==null?'—':Number(valor).toLocaleString('pt-BR',{maximumFractionDigits:6});}
-function invIr(tela){invTela=tela;invEditItem=null;invEditCentro=null;invEditMov=null;render();}
+function invIr(tela){
+  if(invTela==='geral')invCapturarPosicaoGeral();
+  if(tela==='geral'&&invTela!=='geral')invPosicaoGeral={top:0,left:0,windowY:Number(window.scrollY)||0};
+  invTela=tela;invEditItem=null;invEditCentro=null;invEditMov=null;render();
+}
 function renderInventario(){
   const dados=state.inventario;
   if(invTela==='inicio'){
