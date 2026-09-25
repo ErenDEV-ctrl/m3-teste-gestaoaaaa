@@ -1631,7 +1631,7 @@ function generateProjetoId(){
 }
 function criarCentroCusto(nome, gestor, contratoId){
   const id = generateProjetoId();
-  const itens = CATALOGO.map((nomeItem, idx)=>({ itemId: idx, nome: nomeItem, unidade:'un', precoLicitado:0, cota:20, saldo:20, depreciacaoValor:null, depreciacaoUnidade:'meses' }));
+  const itens = [];
   const p = { id, nome: nome || ('Centro de Custo ' + id), gestor: gestor||'', contratoId: contratoId||'', itens };
   state.projetos.push(p);
   return p;
@@ -2391,7 +2391,6 @@ function renderProjeto(p){
 
   <section>
     <h2>Inventário Dinâmico</h2>
-    <p class="muted">Saldo = Qtd. Contratada + entradas − saídas. O saldo acompanha as alterações da previsão e das movimentações.</p>
     ${renderPreviaImportacaoPlanilha(p)}
     ${renderCargaNI(p)}
     ${renderCargaPMB(p)}
