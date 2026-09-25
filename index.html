@@ -705,6 +705,8 @@ main>section,.contrato-resumo>section,.cards>.card{
 .doc-vazio{padding:1rem;text-align:center;color:var(--muted);font-size:.8rem;}
 .doc-modal{position:fixed;inset:0;z-index:90;background:var(--surface);display:flex;align-items:stretch;justify-content:stretch;padding:0;}
 .doc-modal[hidden]{display:none;}
+.doc-modal:fullscreen{width:100vw;height:100vh;height:100dvh;background:var(--surface);}
+.doc-modal:fullscreen .doc-modal-card{width:100vw;height:100vh;height:100dvh;}
 .doc-modal-card{width:100vw;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--surface);border:0;border-radius:0;box-shadow:none;overflow:hidden;}
 .doc-modal-topo{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.62rem .85rem;border-bottom:1px solid var(--border);background:var(--surface);flex:0 0 auto;}
 .doc-modal-topo strong{font-size:.86rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -2506,7 +2508,7 @@ function atualizarDocumentosTesteUI(projetoId){
   const el=document.getElementById('documentos-contrato-teste-'+chaveDocumentoTeste(projetoId));
   if(el)el.outerHTML=renderDocumentosTesteContrato(p);
 }
-function visualizarDocumentoTeste(id,projetoId){
+async function visualizarDocumentoTeste(id,projetoId){
   const doc=documentoTestePorId(id,projetoId);if(!doc){toast('Documento de teste não encontrado.');return;}
   const blob=criarBlobPdfDocumentoTeste(doc,projetoId);if(!blob){toast('O gerador de PDF ainda não foi carregado. Atualize a página e tente novamente.');return;}
   if(documentoTesteUrlAtivo)URL.revokeObjectURL(documentoTesteUrlAtivo);
@@ -2514,12 +2516,22 @@ function visualizarDocumentoTeste(id,projetoId){
   const chave=chaveDocumentoTeste(projetoId),modal=document.getElementById('doc-modal-'+chave),frame=document.getElementById('doc-modal-frame-'+chave),titulo=document.getElementById('doc-modal-titulo-'+chave);
   if(!modal||!frame)return;
   if(titulo)titulo.textContent=doc.nome;
-  frame.src=documentoTesteUrlAtivo;modal.hidden=false;
+  frame.src=documentoTesteUrlAtivo;
+  modal.hidden=false;
   document.body.style.overflow='hidden';
+  try{
+    if(document.fullscreenElement!==modal && modal.requestFullscreen)await modal.requestFullscreen();
+  }catch(_){
+    toast('O navegador bloqueou a tela cheia automática. O documento continuará ocupando toda a janela.');
+  }
 }
-function fecharDocumentoTeste(projetoId){
+async function fecharDocumentoTeste(projetoId){
   const chave=chaveDocumentoTeste(projetoId),modal=document.getElementById('doc-modal-'+chave),frame=document.getElementById('doc-modal-frame-'+chave);
-  if(frame)frame.src='about:blank';if(modal)modal.hidden=true;
+  if(document.fullscreenElement){
+    try{await document.exitFullscreen();}catch(_){}
+  }
+  if(frame)frame.src='about:blank';
+  if(modal)modal.hidden=true;
   document.body.style.overflow='';
   if(documentoTesteUrlAtivo){URL.revokeObjectURL(documentoTesteUrlAtivo);documentoTesteUrlAtivo='';}
 }
