@@ -833,7 +833,7 @@ function migrar(s){
       if(it[campo] !== null && it[campo] !== '' && Number.isFinite(Number(it[campo]))) it[campo] = Number(it[campo]);
     }
     const d=Number(it.depreciacaoValor);
-    it.depreciacaoValor=(it.depreciacaoValor===null||it.depreciacaoValor===''||it.depreciacaoValor===undefined)?null:(Number.isSafeInteger(d)&&d>0?d:null);
+    it.depreciacaoValor=(it.depreciacaoValor===null||it.depreciacaoValor===''||it.depreciacaoValor===undefined)?null:(Number.isSafeInteger(d)&&d>=0?d:null);
     if(!DURACAO_UNIDADES.includes(it.depreciacaoUnidade))it.depreciacaoUnidade='meses';
   }));
   const maxItemId=Math.max(-1,...s.projetos.flatMap(p=>(p.itens||[]).map(it=>Number(it.itemId))).filter(Number.isFinite));
@@ -2097,14 +2097,15 @@ function extrairItensAbaPlanilha(nomeAba,matriz){
       }
       const chave=normalizarTextoPlanilha(nome);
       if(chave.startsWith('valor total')||chave==='total'||chave.startsWith('proposta segundo ano'))break;
-      const qtd=numeroPlanilha(linha[mapa.quantidade]);
-      if(qtd===null||qtd<0||!Number.isSafeInteger(qtd)){
+      const qtdLida=mapa.quantidade>=0?numeroPlanilha(linha[mapa.quantidade]):null;
+      if(qtdLida!==null&&(qtdLida<0||!Number.isSafeInteger(qtdLida))){
         alertas.push(nomeAba+'! linha '+(j+1)+': quantidade inválida em '+nome);
         continue;
       }
+      const qtd=qtdLida===null?0:qtdLida;
       const preco=mapa.preco>=0?numeroPlanilha(linha[mapa.preco]):null;
       const dep=mapa.depreciacao>=0?numeroPlanilha(linha[mapa.depreciacao]):null;
-      const depVal=Number.isSafeInteger(dep)&&dep>0?dep:null;
+      const depVal=dep===null?0:(Number.isSafeInteger(dep)&&dep>=0?dep:0);
       const unidadeOriginal=mapa.unidade>=0?linha[mapa.unidade]:null;
       const solicitada=mapa.solicitada>=0?numeroPlanilha(linha[mapa.solicitada]):null;
       itens.push({
@@ -2118,13 +2119,28 @@ function extrairItensAbaPlanilha(nomeAba,matriz){
         solicitada:solicitada!==null&&solicitada>=0?solicitada:null,
         fonte:{aba:nomeAba,linha:j+1},
         unidadePadrao:!String(unidadeOriginal??'').trim(),
-        precoAusente:preco===null
+        quantidadeAusente:qtdLida===null,
+        precoAusente:preco===null,
+        depreciacaoAusente:dep===null
       });
       encontrados++;
     }
     tabelas.push({linhaCabecalho:i+1,itens:encontrados});
   }
   return {itens,tabelas,alertas};
+}
+function pontuarItemPlanilha(it){
+  let pontos=0;
+  if(Number(it.cota)>0)pontos+=8;
+  if(Number(it.precoLicitado)>0)pontos+=6;
+  if(Number(it.depreciacaoValor)>0)pontos+=4;
+  if(!it.quantidadeAusente)pontos+=2;
+  if(!it.precoAusente)pontos+=2;
+  if(!it.depreciacaoAusente)pontos+=1;
+  if(!it.unidadePadrao)pontos+=1;
+  if(String(it.observacao||'').trim())pontos+=1;
+  if(Number(it.solicitada)>0)pontos+=1;
+  return pontos;
 }
 function consolidarItensPlanilha(candidatos){
   const grupos=new Map();
@@ -2136,7 +2152,8 @@ function consolidarItensPlanilha(candidatos){
   });
   const itens=[],duplicados=[],divergencias=[];
   grupos.forEach((grupo,chave)=>{
-    const base={...grupo[0],fontes:grupo.map(x=>x.fonte),repeticoes:grupo.length};
+    const escolhido=grupo.reduce((melhor,atual)=>pontuarItemPlanilha(atual)>pontuarItemPlanilha(melhor)?atual:melhor,grupo[0]);
+    const base={...escolhido,fontes:grupo.map(x=>x.fonte),repeticoes:grupo.length};
     itens.push(base);
     if(grupo.length>1){
       duplicados.push({chave,nome:base.nome,ocorrencias:grupo.length,fontes:base.fontes});
@@ -2226,8 +2243,8 @@ function renderPreviaImportacaoPlanilha(p){
   const linhas=plano.novos.map(it=>`<tr><td>${escapeHtml(it.nome)}</td><td>${escapeHtml(it.unidade)}</td><td>${it.cota}</td><td>${fmt(it.precoLicitado)}</td><td>${it.depreciacaoValor??'—'} ${it.depreciacaoValor?'meses':''}</td><td>${escapeHtml(it.fontes.map(f=>f.aba+' L'+f.linha).join(', '))}</td><td><span class="planilha-chip ok">Novo</span></td></tr>`).join('');
   const existentes=plano.existentes.map(x=>`<tr><td>${escapeHtml(x.item.nome)}</td><td colspan="5" class="muted">Já existe neste contrato; o cadastro atual será preservado.</td><td><span class="planilha-chip">Ignorado</span></td></tr>`).join('');
   const abas=a.abas.map(x=>`<tr><td>${escapeHtml(x.nome)}</td><td>${x.tabelas}</td><td>${x.itens}</td><td>${x.errosReferencia}</td><td><span class="planilha-chip ${x.itens?'ok':''}">${x.status}</span></td></tr>`).join('');
-  const duplicados=a.duplicados.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: ${x.ocorrencias} ocorrências — será mantida somente a primeira.</li>`).join('');
-  const divergencias=a.divergencias.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: registros repetidos possuem quantidade, preço, depreciação ou unidade diferentes; a primeira ocorrência foi mantida.</li>`).join('');
+  const duplicados=a.duplicados.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: ${x.ocorrencias} ocorrências — será mantido somente um registro, priorizando a ocorrência com informações mais completas.</li>`).join('');
+  const divergencias=a.divergencias.map(x=>`<li><b>${escapeHtml(x.nome)}</b>: registros repetidos possuem quantidade, preço, depreciação ou unidade diferentes; o M3 selecionou a ocorrência com maior completude.</li>`).join('');
   const vigencia=a.vigencias.length?`<div class="planilha-aviso">Informação contratual detectada: vigência de <b>${a.vigencias.join(' / ')} meses</b>. Nesta versão ela é apresentada para conferência e não altera automaticamente o contrato.</div>`:'';
   const refs=a.errosReferencia?`<div class="planilha-aviso">Foram encontrados <b>${a.errosReferencia}</b> valores <code>#REF!</code> na pasta de trabalho. Eles são reportados, mas não bloqueiam itens válidos reconhecidos.</div>`:'';
   const conflitoExistente=plano.conflitos.length?`<div class="planilha-aviso critico">Há ${plano.conflitos.length} item(ns) com cadastro duplicado já existente no M3. Esses itens não serão alterados.</div>`:'';
@@ -2267,7 +2284,7 @@ async function confirmarImportacaoPlanilha(projetoId){
       precoLicitado:Number(it.precoLicitado)||0,
       cota:Number(it.cota)||0,
       saldo:Number(it.cota)||0,
-      depreciacaoValor:it.depreciacaoValor??null,
+      depreciacaoValor:Number.isSafeInteger(Number(it.depreciacaoValor))&&Number(it.depreciacaoValor)>=0?Number(it.depreciacaoValor):0,
       depreciacaoUnidade:it.depreciacaoUnidade||'meses'
     }));
     destino.itens.push(...inseridos);
@@ -2370,7 +2387,7 @@ function renderProjeto(p){
       <td><select onchange="editItem(${arg(p.id)},${arg(it.itemId)},'unidade',this.value)">${opcoesUnidade(it.unidade)}</select></td>
       <td class="money"><span>R$</span><input type="number" step="0.01" value="${it.precoLicitado}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'precoLicitado',this.value)"></td>
       <td><input type="number" min="0" step="1" oninput="previsualizarCota(${arg(p.id)},${arg(it.itemId)},this)" value="${it.cota}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'cota',this.value)"></td>
-      <td><div class="duracao-editor"><input aria-label="Depreciação do item" type="number" min="1" step="1" placeholder="Definir" value="${it.depreciacaoValor ?? ''}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'depreciacaoValor',this.value)"><select aria-label="Unidade da depreciação" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'depreciacaoUnidade',this.value)">${opcoesDuracaoUnidade(it.depreciacaoUnidade||'meses')}</select></div></td>
+      <td><div class="duracao-editor"><input aria-label="Depreciação do item" type="number" min="0" step="1" placeholder="Definir" value="${it.depreciacaoValor ?? ''}" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'depreciacaoValor',this.value)"><select aria-label="Unidade da depreciação" onchange="editItem(${arg(p.id)},${arg(it.itemId)},'depreciacaoUnidade',this.value)">${opcoesDuracaoUnidade(it.depreciacaoUnidade||'meses')}</select></div></td>
       <td><input aria-label="Saldo disponível" class="${Number(it.saldo)<0?'saldo-negativo':''}" type="number" value="${it.saldo}" readonly title="Qtd. Contratada + entradas − saídas"></td>
       <td>${alerta}</td><td><button class="icon" onclick="excluirItem(${arg(p.id)},${arg(it.itemId)})">Excluir item</button></td>
     </tr>`;
@@ -2411,7 +2428,7 @@ function renderProjeto(p){
       <div class="field">Unidade (SI)<select id="novo-item-unidade">${opcoesUnidade('un')}</select></div>
       <div class="field">Preço licitado<div class="money"><span>R$</span><input id="novo-item-preco" type="number" step="0.01" value="0"></div></div>
       <div class="field">Qtd. Contratada<input id="novo-item-cota" type="number" value="20"></div>
-      <div class="field">Depreciação<div class="duracao-editor"><input id="novo-item-depreciacao" type="number" min="1" step="1" placeholder="Ex: 12"><select id="novo-item-depreciacao-unidade">${opcoesDuracaoUnidade('meses')}</select></div></div>
+      <div class="field">Depreciação<div class="duracao-editor"><input id="novo-item-depreciacao" type="number" min="0" step="1" placeholder="Ex: 12"><select id="novo-item-depreciacao-unidade">${opcoesDuracaoUnidade('meses')}</select></div></div>
       <button class="action" onclick="adicionarItem(${arg(p.id)})">+ Adicionar Item</button>
     </div>
   </section>
@@ -2428,7 +2445,7 @@ function editItem(projetoId,itemId,campo,valor){
       const texto=String(valor).trim();
       if(texto===''){it.depreciacaoValor=null;return;}
       const numero=Number(texto);
-      if(!Number.isSafeInteger(numero)||numero<=0)throw new Error('Informe uma depreciação maior que zero.');
+      if(!Number.isSafeInteger(numero)||numero<0)throw new Error('Informe uma depreciação igual ou maior que zero.');
       it.depreciacaoValor=numero;
     }else if(campo==='depreciacaoUnidade'){
       if(!DURACAO_UNIDADES.includes(valor))throw new Error('Selecione dias, meses ou anos para a depreciação.');
@@ -2449,7 +2466,7 @@ function adicionarItem(projetoId){
   const depreciacaoValor = Number(document.getElementById('novo-item-depreciacao').value);
   const depreciacaoUnidade = document.getElementById('novo-item-depreciacao-unidade').value;
   if(!nome){ toast('Informe o nome do item'); return; }
-  if(!Number.isSafeInteger(depreciacaoValor)||depreciacaoValor<=0){toast('Informe a depreciação do item com um valor maior que zero.');return;}
+  if(!Number.isSafeInteger(depreciacaoValor)||depreciacaoValor<0){toast('Informe a depreciação do item com um valor igual ou maior que zero.');return;}
   if(!DURACAO_UNIDADES.includes(depreciacaoUnidade)){toast('Selecione dias, meses ou anos para a depreciação.');return;}
   const itemId = state.nextItemId++;
   p.itens.push({ itemId, nome, unidade, precoLicitado: preco, cota, saldo: cota, depreciacaoValor, depreciacaoUnidade });
