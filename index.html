@@ -1912,7 +1912,7 @@ main{scroll-behavior:auto}
 
         function firstAllowedTab() {
             if (currentIsAdmin) return 'solicitacao';
-            return ROLE_ACCESS[currentRole].find(tabId => podeAcaoSite(tabId,'visualizar')) || ROLE_ACCESS[currentRole][0];
+            return ROLE_ACCESS[currentRole].find(tabId => podeAcaoSite(tabId,'visualizar')) || null;
         }
 
         function roleCanAccess(tabId) {
@@ -1946,7 +1946,16 @@ main{scroll-behavior:auto}
         function definirSetorAutenticado(setor, {navegar=true} = {}) {
             currentRole = normalizarSetorAcesso(setor);
             applyRoleAccess();
-            if (navegar) switchTab(firstAllowedTab(), true);
+            if (navegar) {
+                const destino=firstAllowedTab();
+                if(destino) switchTab(destino, true);
+                else {
+                    currentTabId='';
+                    document.querySelectorAll('.tab-view').forEach(el=>el.classList.add('hidden'));
+                    const mainEl=document.getElementById('m3Main');
+                    if(mainEl)mainEl.innerHTML='<div class="p-8 text-center text-slate-400"><i class="fa-solid fa-lock text-3xl mb-3"></i><p class="text-sm">Nenhum módulo está liberado para este usuário. Solicite acesso ao administrador.</p></div>';
+                }
+            }
         }
 
 
@@ -1988,72 +1997,34 @@ main{scroll-behavior:auto}
 
         async function loginSiteM3(event) {
             event?.preventDefault();
-            const email = document.getElementById('siteLoginEmail')?.value.trim() || '';
-            const senha = document.getElementById('siteLoginSenha')?.value || '';
-            const msg = document.getElementById('siteLoginMsg');
-            const btn = document.getElementById('siteLoginBtn');
-            if (!email || !senha) return;
-            if (msg) msg.textContent = 'Autenticando...';
-            if (btn) btn.disabled = true;
-            try {
-                const frame = await aguardarLegacyLoginPronto();
-                const doc = frame.contentDocument;
-                doc.getElementById('login-email').value = email;
-                doc.getElementById('login-senha').value = senha;
-                const legacyMsg = doc.getElementById('login-msg');
-                if (legacyMsg) legacyMsg.textContent = '';
-                await frame.contentWindow.entrar({ preventDefault(){} });
-
-                const inicio = Date.now();
-                let autenticado = false;
-                let erro = '';
-                while (Date.now() - inicio < 12000) {
-                    autenticado = !!frame.contentDocument?.body?.classList.contains('autenticado');
-                    erro = frame.contentDocument?.getElementById('login-msg')?.textContent?.trim() || '';
-                    if (autenticado || erro) break;
-                    await waitMs(120);
-                }
-                if (!autenticado) throw new Error(erro || 'Não foi possível concluir a autenticação.');
-
-                siteAuthenticated = true;
-                let identidade = null;
-                try { identidade = frame.contentWindow?.M3Bridge?.usuarioAtual?.() || null; } catch (_) {}
-                currentUserIdentity = { id: identidade?.id || '', email, nome: identidade?.nome || email, papel: identidade?.papel || 'consulta', setor: identidade?.setor || 'operacional' };
-                currentPermission = String(identidade?.papel || 'consulta').toLowerCase();
-                currentIsAdmin = currentPermission === 'admin';
-                currentModulePermissions = {...(identidade?.permissoesModulo||{}),...(identidade?.permissoesExt||{})};
-                definirSetorAutenticado(identidade?.setor || 'operacional', {navegar:true});
-                const screen = document.getElementById('siteLoginScreen');
-                if (screen) screen.classList.add('hidden');
-                const label = document.getElementById('siteUserLabel');
-                if (label) label.textContent = `${identidade?.nome || email} · ${currentIsAdmin ? 'Administrador' : ROLE_LABEL[currentRole]}`;
-                if (msg) msg.textContent = '';
-                document.getElementById('siteLoginSenha').value = '';
-                setTimeout(() => sincronizarProjetosM3({ silencioso: true, renderizar: true }), 50);
-                setTimeout(()=>updateConnectionIndicator(),150);
-            } catch (e) {
-                if (msg) msg.textContent = e?.message || 'Não foi possível entrar. Confira e-mail e senha.';
-            } finally {
-                if (btn) btn.disabled = false;
-            }
+            const email=document.getElementById('siteLoginEmail')?.value.trim()||'',senha=document.getElementById('siteLoginSenha')?.value||'',msg=document.getElementById('siteLoginMsg'),btn=document.getElementById('siteLoginBtn');
+            if(!email||!senha)return;if(msg)msg.textContent='Autenticando...';if(btn)btn.disabled=true;
+            try{
+                const frame=await aguardarLegacyLoginPronto(),doc=frame.contentDocument;
+                doc.getElementById('login-email').value=email;doc.getElementById('login-senha').value=senha;const legacyMsg=doc.getElementById('login-msg');if(legacyMsg)legacyMsg.textContent='';
+                await frame.contentWindow.entrar({preventDefault(){}});
+                const inicio=Date.now();let autenticado=false,erro='';
+                while(Date.now()-inicio<12000){autenticado=!!frame.contentDocument?.body?.classList.contains('autenticado');erro=frame.contentDocument?.getElementById('login-msg')?.textContent?.trim()||'';if(autenticado||erro)break;await waitMs(120);}
+                if(!autenticado)throw new Error(erro||'Não foi possível concluir a autenticação.');
+                siteAuthenticated=true;let identidade=null;try{identidade=frame.contentWindow?.M3Bridge?.usuarioAtual?.()||null;}catch(_){}
+                currentUserIdentity={id:identidade?.id||'',email,nome:identidade?.nome||email,papel:identidade?.papel||'consulta',setor:identidade?.setor||'operacional'};
+                currentPermission=String(identidade?.papel||'consulta').toLowerCase();currentIsAdmin=currentPermission==='admin';currentModulePermissions={...(identidade?.permissoesModulo||{}),...(identidade?.permissoesExt||{})};
+                definirSetorAutenticado(identidade?.setor||'operacional',{navegar:true});
+                document.getElementById('siteLoginScreen')?.classList.add('hidden');
+                const label=document.getElementById('siteUserLabel');if(label)label.textContent=(identidade?.nome||email)+' · '+(currentIsAdmin?'Administrador':ROLE_LABEL[currentRole]);
+                if(msg)msg.textContent='';document.getElementById('siteLoginSenha').value='';
+                await sincronizarProjetosM3({silencioso:true,renderizar:false});
+                await carregarFluxoNuvem({renderizar:true,silencioso:true});
+                iniciarAtualizacaoFluxoNuvem();setTimeout(()=>updateConnectionIndicator(),150);
+            }catch(e){if(msg)msg.textContent=e?.message||'Não foi possível entrar. Confira e-mail e senha.';}
+            finally{if(btn)btn.disabled=false;}
         }
 
         async function logoutSiteM3() {
-            siteAuthenticated = false;
-            updateConnectionIndicator(false);
-            currentPermission = 'consulta';
-            currentIsAdmin = false;
-            currentUserIdentity = null;
-            currentModulePermissions = {};
-            const screen = document.getElementById('siteLoginScreen');
-            if (screen) screen.classList.remove('hidden');
-            const msg = document.getElementById('siteLoginMsg');
-            if (msg) msg.textContent = '';
-            try {
-                const frame = document.getElementById('legacyFrame');
-                if (frame?.contentWindow && typeof frame.contentWindow.sair === 'function') await frame.contentWindow.sair();
-            } catch (e) {}
-            setTimeout(() => document.getElementById('siteLoginEmail')?.focus(), 0);
+            siteAuthenticated=false;if(m3FluxoTimer){clearInterval(m3FluxoTimer);m3FluxoTimer=null;}updateConnectionIndicator(false);currentPermission='consulta';currentIsAdmin=false;currentUserIdentity=null;currentModulePermissions={};
+            document.getElementById('siteLoginScreen')?.classList.remove('hidden');const msg=document.getElementById('siteLoginMsg');if(msg)msg.textContent='';
+            try{const frame=document.getElementById('legacyFrame');if(frame?.contentWindow&&typeof frame.contentWindow.sair==='function')await frame.contentWindow.sair();}catch(e){}
+            setTimeout(()=>document.getElementById('siteLoginEmail')?.focus(),0);
         }
 
         // ANEXOS DE COTAÇÃO ----------------------------------------------------
@@ -2094,34 +2065,16 @@ main{scroll-behavior:auto}
         }
 
         async function abrirAnexoCotacao(scId, cotacaoId) {
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            const cot = sc?.cotacoes?.find(c => c.id === cotacaoId);
-            if (!cot) { showToast('Cotação não encontrada.', 'warning'); return; }
-            try {
-                const registro = await obterAnexoCotacao(cot.anexoId);
-                const modalTitle = document.getElementById('modalTitle');
-                const modalBody = document.getElementById('modalBody');
-                const modalFooter = document.getElementById('modalFooter');
-                modalTitle.textContent = `Cotação — ${cot.fornecedor}`;
-                if (!registro?.blob) {
-                    modalBody.innerHTML = `<div class="p-5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200">O registro desta cotação é anterior ao armazenamento de anexos. Arquivo informado: <strong>${escapeHtmlCompra(cot.anexoNome || 'sem nome')}</strong>. Reanexe a cotação para permitir a visualização.</div>`;
-                    modalFooter.innerHTML = `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700">Fechar</button>`;
-                    document.getElementById('appModal').classList.remove('hidden');
-                    return;
-                }
-                if (activeAttachmentUrl) URL.revokeObjectURL(activeAttachmentUrl);
-                activeAttachmentUrl = URL.createObjectURL(registro.blob);
-                const tipo = registro.tipo || cot.anexoTipo || '';
-                if (tipo.startsWith('image/')) {
-                    modalBody.innerHTML = `<div class="bg-slate-950 rounded-xl p-3 border border-slate-800"><img src="${activeAttachmentUrl}" alt="${escapeHtmlCompra(registro.nome)}" class="max-w-full max-h-[65vh] mx-auto rounded-lg"></div>`;
-                } else {
-                    modalBody.innerHTML = `<iframe src="${activeAttachmentUrl}" class="w-full h-[65vh] rounded-xl border border-slate-800 bg-white" title="Cotação anexada"></iframe>`;
-                }
-                modalFooter.innerHTML = `<a href="${activeAttachmentUrl}" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-500"><i class="fa-solid fa-up-right-from-square mr-1"></i>Abrir em nova aba</a><button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700">Fechar</button>`;
-                document.getElementById('appModal').classList.remove('hidden');
-            } catch (e) {
-                showToast('Não foi possível abrir o anexo da cotação.', 'warning');
-            }
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId),cot=sc?.cotacoes?.find(c=>c.id===cotacaoId);if(!cot){showToast('Cotação não encontrada.','warning');return;}
+            try{
+                let url='',tipo=cot.anexoTipo||'',nome=cot.anexoNome||'Cotação';
+                if(cot.docId){const r=await m3BridgeAtual()?.urlDocumento?.(cot.docId);url=r?.url||'';tipo=r?.mime||tipo;nome=r?.nome||nome;}
+                else{const registro=await obterAnexoCotacao(cot.anexoId);if(!registro?.blob){showToast('Este anexo antigo precisa ser reenviado para ficar disponível na nuvem.','warning');return;}if(activeAttachmentUrl)URL.revokeObjectURL(activeAttachmentUrl);activeAttachmentUrl=URL.createObjectURL(registro.blob);url=activeAttachmentUrl;tipo=registro.tipo||tipo;nome=registro.nome||nome;}
+                if(!url)throw new Error();
+                const modalTitle=document.getElementById('modalTitle'),modalBody=document.getElementById('modalBody'),modalFooter=document.getElementById('modalFooter');modalTitle.textContent='Cotação — '+cot.fornecedor;
+                modalBody.innerHTML=tipo.startsWith('image/')?'<div class="bg-slate-950 rounded-xl p-3 border border-slate-800"><img src="'+url+'" alt="'+escapeHtmlCompra(nome)+'" class="max-w-full max-h-[65vh] mx-auto rounded-lg"></div>':'<iframe src="'+url+'" class="w-full h-[65vh] rounded-xl border border-slate-800 bg-white" title="Cotação anexada"></iframe>';
+                modalFooter.innerHTML='<a href="'+url+'" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-brand-600 text-white font-semibold hover:bg-brand-500"><i class="fa-solid fa-up-right-from-square mr-1"></i>Abrir em nova aba</a><button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 font-semibold hover:bg-slate-700">Fechar</button>';document.getElementById('appModal').classList.remove('hidden');
+            }catch(e){console.error(e);showToast('Não foi possível abrir o anexo da cotação.','warning');}
         }
 
         function escapeHtmlCompra(valor) {
@@ -2175,6 +2128,68 @@ main{scroll-behavior:auto}
             document.getElementById('siteLoginScreen')?.classList.remove('hidden');
             setTimeout(() => document.getElementById('siteLoginEmail')?.focus(), 150);
         };
+
+
+        let m3FluxoTimer = null;
+        let m3FluxoCarregando = false;
+        function m3BridgeAtual() {
+            return document.getElementById('legacyFrame')?.contentWindow?.M3Bridge || null;
+        }
+        async function carregarFluxoNuvem({renderizar=true,silencioso=false}={}) {
+            if (!siteAuthenticated || m3FluxoCarregando) return false;
+            const bridge=m3BridgeAtual(); if(!bridge?.carregarFluxo) return false;
+            m3FluxoCarregando=true;
+            try {
+                const remoto=await bridge.carregarFluxo();
+                appData.requisicoesEstoque=Array.isArray(remoto?.requisicoesEstoque)?remoto.requisicoesEstoque:[];
+                appData.solicitationesCompra=Array.isArray(remoto?.solicitationesCompra)?remoto.solicitationesCompra:[];
+                appData.solicitationesCompra.forEach((sc,scIndex)=>{
+                    sc.cotacoes=Array.isArray(sc.cotacoes)?sc.cotacoes:[];
+                    sc.documentosFiscais=Array.isArray(sc.documentosFiscais)?sc.documentosFiscais:[];
+                    sc.historicoRecusas=Array.isArray(sc.historicoRecusas)?sc.historicoRecusas:[];
+                    sc.criterioCompra=sc.criterioCompra||sc.ordemCompra?.criterioCompra||'menor_preco';
+                    sc.cotacoes.forEach((cot,idx)=>{cot.id=cot.id||('COT-LEG-'+scIndex+'-'+idx+'-'+String(sc.id).replace(/[^a-zA-Z0-9_-]/g,''));});
+                    atualizarEtapaFinanceira(sc);
+                });
+                localStorage.setItem(STORAGE_KEY,JSON.stringify(appData));
+                updateBadges();
+                if(renderizar)renderAllViews();
+                updateConnectionIndicator(true);
+                return true;
+            } catch(e) {
+                console.error('Falha ao carregar fluxo centralizado',e);
+                updateConnectionIndicator(false);
+                if(!silencioso)showToast('Não foi possível atualizar o fluxo compartilhado. Os dados locais foram preservados.','warning');
+                return false;
+            } finally { m3FluxoCarregando=false; }
+        }
+        async function persistirRequisicaoNuvem(req) {
+            const bridge=m3BridgeAtual();if(!bridge?.salvarRequisicao)throw new Error('Conexão com a nuvem ainda não está pronta.');
+            await bridge.salvarRequisicao(req);return true;
+        }
+        async function persistirSolicitacaoCompraNuvem(sc) {
+            const bridge=m3BridgeAtual();if(!bridge?.salvarSolicitacaoCompra)throw new Error('Conexão com a nuvem ainda não está pronta.');
+            await bridge.salvarSolicitacaoCompra(sc);return true;
+        }
+        async function removerRequisicaoNuvem(id) {
+            const bridge=m3BridgeAtual();if(!bridge?.excluirRequisicao)throw new Error('Conexão com a nuvem ainda não está pronta.');
+            await bridge.excluirRequisicao(id);return true;
+        }
+        async function removerSolicitacaoCompraNuvem(id) {
+            const bridge=m3BridgeAtual();if(!bridge?.excluirSolicitacaoCompra)throw new Error('Conexão com a nuvem ainda não está pronta.');
+            await bridge.excluirSolicitacaoCompra(id);return true;
+        }
+        function iniciarAtualizacaoFluxoNuvem() {
+            if(m3FluxoTimer)clearInterval(m3FluxoTimer);
+            m3FluxoTimer=setInterval(()=>{if(siteAuthenticated&&!document.hidden)carregarFluxoNuvem({renderizar:true,silencioso:true});},15000);
+        }
+        async function abrirDocumentoFinanceiro(docId) {
+            if(!docId)return;try{const r=await m3BridgeAtual()?.urlDocumento?.(docId);if(!r?.url)throw new Error();window.open(r.url,'_blank','noopener');}
+            catch(e){showToast('Não foi possível abrir o documento financeiro.','warning');}
+        }
+        async function excluirAnexoCotacaoLocal(anexoId) {
+            if(!anexoId)return;try{const db=await abrirDbCotacoes();await new Promise((resolve,reject)=>{const tx=db.transaction(COTACAO_DB_STORE,'readwrite');tx.objectStore(COTACAO_DB_STORE).delete(anexoId);tx.oncomplete=()=>{db.close();resolve(true)};tx.onerror=()=>{const err=tx.error;db.close();reject(err)}});}catch(e){}
+        }
 
         function loadAppData() {
             const raw = localStorage.getItem(STORAGE_KEY);
@@ -2386,42 +2401,25 @@ main{scroll-behavior:auto}
         let currentTabId = 'solicitacao';
         function switchTab(tabId, force = false) {
             if (!force && !roleCanAccess(tabId)) {
-                showToast(`Acesso restrito. Este módulo não está disponível para ${ROLE_LABEL[currentRole]}.`, 'warning');
+                const fallback=firstAllowedTab();
+                if(!fallback){showToast('Nenhum módulo está liberado para este usuário.','warning');return;}
+                showToast('Acesso restrito. Este módulo não está disponível para '+(ROLE_LABEL[currentRole]||'este setor')+'.','warning');
                 return;
             }
-
             if (!roleCanAccess(tabId)) {
-                tabId = firstAllowedTab();
+                const fallback=firstAllowedTab();if(!fallback)return;tabId=fallback;
             }
-            currentTabId = tabId;
-
-            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
-            document.querySelectorAll('.nav-btn').forEach(el => {
-                el.classList.remove('bg-brand-600/20', 'text-brand-400', 'border-l-4', 'border-brand-500');
-            });
-
-            const mainEl = document.getElementById('m3Main');
-            if (mainEl) {
-                mainEl.classList.toggle('solicitacao-static', tabId === 'solicitacao');
-                mainEl.classList.toggle('legacy-fullscreen', String(tabId).startsWith('legacy-'));
-                mainEl.scrollTop = 0;
-            }
-
-            const isLegacy = String(tabId).startsWith('legacy-');
-            const targetView = document.getElementById(isLegacy ? 'view-legacy' : `view-${tabId}`);
-            const targetNav = document.getElementById(`nav-${tabId}`);
-
-            if (targetView) targetView.classList.remove('hidden');
-            if (targetNav) {
-                targetNav.classList.add('bg-brand-600/20', 'text-brand-400', 'border-l-4', 'border-brand-500');
-            }
-
+            currentTabId=tabId;
+            document.querySelectorAll('.tab-view').forEach(el=>el.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(el=>el.classList.remove('bg-brand-600/20','text-brand-400','border-l-4','border-brand-500'));
+            const mainEl=document.getElementById('m3Main');
+            if(mainEl){mainEl.classList.toggle('solicitacao-static',tabId==='solicitacao');mainEl.classList.toggle('legacy-fullscreen',String(tabId).startsWith('legacy-'));mainEl.scrollTop=0;}
+            const isLegacy=String(tabId).startsWith('legacy-');
+            const targetView=document.getElementById(isLegacy?'view-legacy':'view-'+tabId),targetNav=document.getElementById('nav-'+tabId);
+            if(targetView)targetView.classList.remove('hidden');
+            if(targetNav)targetNav.classList.add('bg-brand-600/20','text-brand-400','border-l-4','border-brand-500');
             applyRoleAccess();
-            if (isLegacy) {
-                openLegacyTab(String(tabId).replace('legacy-', ''));
-            } else {
-                renderAllViews();
-            }
+            if(isLegacy)openLegacyTab(String(tabId).replace('legacy-',''));else{renderAllViews();carregarFluxoNuvem({renderizar:true,silencioso:true});}
         }
 
         function updateBadges() {
@@ -2569,48 +2567,14 @@ main{scroll-behavior:auto}
             }
         }
 
-        function enviarSolicitacaoMaterial() {
-            if (!currentIsAdmin && (currentRole !== 'operacional' || !podeAcaoSite('solicitacao','inserir'))) { showToast('Seu acesso não permite enviar solicitações de material.', 'warning'); return; }
-            const projId = document.getElementById('solicitacaoProjetoSelect').value;
-            const proj = appData.projetos.find(p => p.id === projId);
-
-            const itensSolicitados = [];
-
-            proj.itens.forEach(item => {
-                const inputEl = document.getElementById(`input_qtd_${item.id}`);
-                const val = parseFloat(inputEl ? inputEl.value : 0) || 0;
-                
-                // ONLY ITEMS WITH QUANTITY > 0 ARE INCLUDED
-                if (val > 0) {
-                    itensSolicitados.push({
-                        id: item.id,
-                        nome: item.nome,
-                        unidade: item.unidade || 'UN',
-                        qtdSolicitada: val,
-                        ultrapassouCota: val > Number(item.saldoContratual)
-                    });
-                }
-            });
-
-            if (itensSolicitados.length === 0) {
-                showToast("Selecione a quantidade (> 0) para ao menos um item.", "warning");
-                return;
-            }
-
-            const novaReq = {
-                id: 'REQ-' + Math.floor(1000 + Math.random() * 9000),
-                projetoId: projId,
-                data: new Date().toISOString(),
-                status: 'pendente',
-                solicitante: currentUserIdentity ? { nome: currentUserIdentity.nome, email: currentUserIdentity.email } : null,
-                itens: itensSolicitados
-            };
-
-            appData.requisicoesEstoque.unshift(novaReq);
-            saveAppData();
-            renderSolicitacaoItens();
-            renderSolicitacoesEnviadas();
-            showToast(`Requisição ${novaReq.id} enviada para o Estoque com sucesso!`, "success");
+        async function enviarSolicitacaoMaterial() {
+            if(!currentIsAdmin&&(currentRole!=='operacional'||!podeAcaoSite('solicitacao','inserir'))){showToast('Seu acesso não permite enviar solicitações de material.','warning');return;}
+            const projId=document.getElementById('solicitacaoProjetoSelect').value,proj=appData.projetos.find(p=>p.id===projId);if(!proj){showToast('Selecione um projeto válido.','warning');return;}
+            const itensSolicitados=[];proj.itens.forEach(item=>{const inputEl=document.getElementById('input_qtd_'+item.id),val=parseFloat(inputEl?inputEl.value:0)||0;if(val>0)itensSolicitados.push({id:item.id,nome:item.nome,unidade:item.unidade||'UN',qtdSolicitada:val,ultrapassouCota:val>Number(item.saldoContratual)});});
+            if(!itensSolicitados.length){showToast('Selecione a quantidade (> 0) para ao menos um item.','warning');return;}
+            const novaReq={id:'REQ-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),projetoId:projId,data:new Date().toISOString(),status:'pendente',solicitante:currentUserIdentity?{id:currentUserIdentity.id||'',nome:currentUserIdentity.nome,email:currentUserIdentity.email}:null,itens:itensSolicitados};
+            try{await persistirRequisicaoNuvem(novaReq);appData.requisicoesEstoque.unshift(novaReq);saveAppData();renderSolicitacaoItens();renderSolicitacoesEnviadas();showToast('Requisição '+novaReq.id+' enviada para o Estoque com sucesso!','success');}
+            catch(e){console.error(e);showToast('A solicitação não foi enviada porque não foi possível salvá-la na nuvem. Tente novamente.','warning');}
         }
 
         function statusSolicitacaoOperacional(req) {
@@ -2663,26 +2627,14 @@ main{scroll-behavior:auto}
             }).join('');
         }
 
-        function excluirSolicitacaoMaterial(reqId) {
-            if (!currentIsAdmin && !podeAcaoSite('solicitacao','excluir')) {
-                showToast('Seu acesso não permite excluir solicitações de material.', 'warning');
-                return;
-            }
-            const req = (appData.requisicoesEstoque || []).find(r => String(r.id) === String(reqId));
-            if (!req) {
-                showToast('Solicitação não encontrada.', 'warning');
-                return;
-            }
-            const vinculadaCompra = (appData.solicitationesCompra || []).some(sc => String(sc.requisicaoOrigemId || '') === String(req.id));
-            if (req.status !== 'pendente' || vinculadaCompra) {
-                showToast('Esta solicitação já entrou no fluxo de atendimento e não pode mais ser excluída.', 'warning');
-                return;
-            }
-            if (!confirm(`Excluir a solicitação ${req.id}? Esta ação não poderá ser desfeita.`)) return;
-            appData.requisicoesEstoque = (appData.requisicoesEstoque || []).filter(r => String(r.id) !== String(req.id));
-            saveAppData();
-            renderAllViews();
-            showToast(`Solicitação ${req.id} excluída com sucesso.`, 'success');
+        async function excluirSolicitacaoMaterial(reqId) {
+            if(!currentIsAdmin&&!podeAcaoSite('solicitacao','excluir')){showToast('Seu acesso não permite excluir solicitações de material.','warning');return;}
+            const req=(appData.requisicoesEstoque||[]).find(r=>String(r.id)===String(reqId));if(!req){showToast('Solicitação não encontrada.','warning');return;}
+            const vinculadaCompra=(appData.solicitationesCompra||[]).some(sc=>String(sc.requisicaoOrigemId||'')===String(req.id));
+            if(req.status!=='pendente'||vinculadaCompra){showToast('Esta solicitação já entrou no fluxo de atendimento e não pode mais ser excluída.','warning');return;}
+            if(!confirm('Excluir a solicitação '+req.id+'? Esta ação não poderá ser desfeita.'))return;
+            try{await removerRequisicaoNuvem(req.id);appData.requisicoesEstoque=(appData.requisicoesEstoque||[]).filter(r=>String(r.id)!==String(req.id));saveAppData();renderAllViews();showToast('Solicitação '+req.id+' excluída com sucesso.','success');}
+            catch(e){console.error(e);showToast('Não foi possível excluir a solicitação na nuvem.','warning');}
         }
 
         function renderEstoqueRequisicoes() {
@@ -2719,73 +2671,22 @@ main{scroll-behavior:auto}
         }
 
         async function processarAtendimentoEstoque(reqId) {
-            if(!currentIsAdmin && !podeAcaoSite('estoque','editar')){showToast('Seu acesso não permite atender solicitações de estoque.','warning');return;}
-            if (!currentIsAdmin && currentRole !== 'estoque') { showToast('Somente o Setor de Estoque pode processar atendimentos.', 'warning'); return; }
-            const req = appData.requisicoesEstoque.find(r => r.id === reqId);
-            const proj = appData.projetos.find(p => p.id === req?.projetoId);
-            if (!req || !proj) { showToast('Requisição ou centro de custo não encontrado.', 'warning'); return; }
-
-            const frame = document.getElementById('legacyFrame');
-            const bridge = frame?.contentWindow?.M3Bridge;
-            if (!bridge?.atenderEstoque) {
-                showToast('O M3 existente ainda está carregando. Aguarde a sincronização do sistema e tente novamente.', 'info');
-                return;
-            }
-
-            const intencoes = req.itens.map(item => {
-                const itemEstoque = proj.itens.find(i => i.id === item.id);
-                const saldoAtual = Math.max(0, Number(itemEstoque?.inventarioAtual || 0));
-                return { itemId: item.id, quantidade: Math.min(Number(item.qtdSolicitada || 0), saldoAtual) };
-            }).filter(i => i.quantidade > 0);
-
-            const resultado = bridge.atenderEstoque({
-                projetoId: req.projetoId,
-                referencia: req.id,
-                itens: intencoes,
-                data: new Date().toISOString().slice(0, 10)
-            });
-            if (!resultado?.ok) {
-                showToast(resultado?.erro || 'Não foi possível registrar o atendimento no M3.', 'warning');
-                return;
-            }
-
-            const atendidos = new Map((resultado.resultados || []).map(r => [String(r.itemId), Number(r.quantidadeAtendida || 0)]));
-            const itensParaComprar = [];
-            req.itens.forEach(item => {
-                const qtdAtendida = atendidos.get(String(item.id)) || 0;
-                const faltante = Math.max(0, Number(item.qtdSolicitada || 0) - qtdAtendida);
-                if (faltante > 0) {
-                    const itemEstoque = proj.itens.find(i => String(i.id) === String(item.id));
-                    itensParaComprar.push({ id:item.id, nome:item.nome, unidade:itemEstoque?.unidade || item.unidade || 'UN', qtdComprar:faltante });
-                }
-            });
-
-            req.status = 'atendido';
-            if (itensParaComprar.length > 0) {
-                const novaSC = {
-                    id: 'SC-' + Math.floor(1000 + Math.random() * 9000),
-                    requisicaoOrigemId: req.id,
-                    projetoId: req.projetoId,
-                    dataCriacao: new Date().toISOString(),
-                    status: 'aberto',
-                    itens: itensParaComprar,
-                    cotacoes: [],
-                    ordemCompra: null,
-                    documentosFiscais: []
-                };
-                appData.solicitationesCompra.unshift(novaSC);
-            }
-
-            sincronizarProjetosM3({ silencioso: true, renderizar: false });
-            saveAppData();
-            renderAllViews();
-
-            const modo = resultado.modo === 'nuvem' ? 'sincronizado com a nuvem' : 'registrado localmente para homologação';
-            if (itensParaComprar.length > 0) {
-                showToast(`Atendimento registrado no M3 (${modo}). Solicitação de Compra gerada para os itens faltantes.`, 'info');
-            } else {
-                showToast(`Requisição ${req.id} atendida e movimentações registradas no M3 (${modo}).`, 'success');
-            }
+            if(!currentIsAdmin&&!podeAcaoSite('estoque','editar')){showToast('Seu acesso não permite atender solicitações de estoque.','warning');return;}
+            if(!currentIsAdmin&&currentRole!=='estoque'){showToast('Somente o Setor de Estoque pode processar atendimentos.','warning');return;}
+            const req=appData.requisicoesEstoque.find(r=>r.id===reqId),proj=appData.projetos.find(p=>p.id===req?.projetoId);if(!req||!proj){showToast('Requisição ou centro de custo não encontrado.','warning');return;}
+            const bridge=m3BridgeAtual();if(!bridge?.atenderEstoque){showToast('O M3 ainda está carregando. Aguarde e tente novamente.','info');return;}
+            const intencoes=req.itens.map(item=>{const itemEstoque=proj.itens.find(i=>i.id===item.id),saldoAtual=Math.max(0,Number(itemEstoque?.inventarioAtual||0));return {itemId:item.id,quantidade:Math.min(Number(item.qtdSolicitada||0),saldoAtual)};}).filter(i=>i.quantidade>0);
+            const resultado=bridge.atenderEstoque({projetoId:req.projetoId,referencia:req.id,itens:intencoes,data:new Date().toISOString().slice(0,10)});
+            if(!resultado?.ok){showToast(resultado?.erro||'Não foi possível registrar o atendimento no M3.','warning');return;}
+            const atendidos=new Map((resultado.resultados||[]).map(r=>[String(r.itemId),Number(r.quantidadeAtendida||0)])),itensParaComprar=[];
+            req.itens.forEach(item=>{const qtdAtendida=atendidos.get(String(item.id))||0,faltante=Math.max(0,Number(item.qtdSolicitada||0)-qtdAtendida);if(faltante>0){const itemEstoque=proj.itens.find(i=>String(i.id)===String(item.id));itensParaComprar.push({id:item.id,nome:item.nome,unidade:itemEstoque?.unidade||item.unidade||'UN',qtdComprar:faltante});}});
+            req.status='atendido';let novaSC=null;
+            if(itensParaComprar.length){novaSC={id:'SC-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,5).toUpperCase(),requisicaoOrigemId:req.id,projetoId:req.projetoId,solicitanteId:req.solicitante?.id||null,dataCriacao:new Date().toISOString(),status:'aberto',itens:itensParaComprar,cotacoes:[],ordemCompra:null,documentosFiscais:[]};}
+            try{await persistirRequisicaoNuvem(req);if(novaSC)await persistirSolicitacaoCompraNuvem(novaSC);}
+            catch(e){console.error(e);showToast('A movimentação foi registrada, mas o fluxo não conseguiu sincronizar na nuvem. Atualize a tela e tente novamente.','warning');return;}
+            if(novaSC)appData.solicitationesCompra.unshift(novaSC);sincronizarProjetosM3({silencioso:true,renderizar:false});saveAppData();renderAllViews();
+            const modo=resultado.modo==='nuvem'?'sincronizado com a nuvem':'registrado localmente';
+            showToast(itensParaComprar.length?'Atendimento registrado no M3 ('+modo+'). Solicitação de Compra gerada para os itens faltantes.':'Requisição '+req.id+' atendida e movimentações registradas no M3 ('+modo+').',itensParaComprar.length?'info':'success');
         }
 
         function renderComprasAberto() {
@@ -2817,36 +2718,21 @@ main{scroll-behavior:auto}
             document.getElementById(`preview-itens-${scId}`)?.classList.toggle('hidden');
         }
 
-        function excluirSolicitacaoCompra(scId) {
-            const permitido = currentIsAdmin || podeAcaoSite('compras-aberto','excluir') || podeAcaoSite('compras-andamento','excluir');
-            if (!permitido) {
-                showToast('Seu acesso não permite excluir Solicitações de Compra.', 'warning');
-                return;
-            }
-            const sc = (appData.solicitationesCompra || []).find(s => String(s.id) === String(scId));
-            if (!sc) {
-                showToast('Solicitação de Compra não encontrada.', 'warning');
-                return;
-            }
-            if (!['aberto','em_cotacao'].includes(sc.status)) {
-                showToast('Esta Solicitação de Compra já avançou para a Ordem de Compra e não pode ser excluída.', 'warning');
-                return;
-            }
-            const avisoCotacoes = (sc.cotacoes || []).length ? `\n\nAs ${(sc.cotacoes || []).length} cotação(ões) cadastrada(s) nesta SC também serão removidas.` : '';
-            if (!confirm(`Excluir a Solicitação de Compra ${sc.id}?${avisoCotacoes}\n\nEsta ação não poderá ser desfeita.`)) return;
-            appData.solicitationesCompra = (appData.solicitationesCompra || []).filter(s => String(s.id) !== String(sc.id));
-            saveAppData();
-            renderAllViews();
-            showToast(`Solicitação de Compra ${sc.id} excluída com sucesso.`, 'success');
+        async function excluirSolicitacaoCompra(scId) {
+            const permitido=currentIsAdmin||podeAcaoSite('compras-aberto','excluir')||podeAcaoSite('compras-andamento','excluir');if(!permitido){showToast('Seu acesso não permite excluir Solicitações de Compra.','warning');return;}
+            const sc=(appData.solicitationesCompra||[]).find(s=>String(s.id)===String(scId));if(!sc){showToast('Solicitação de Compra não encontrada.','warning');return;}
+            if(!['aberto','em_cotacao'].includes(sc.status)){showToast('Esta Solicitação de Compra já avançou para a Ordem de Compra e não pode ser excluída.','warning');return;}
+            const aviso=(sc.cotacoes||[]).length?'\n\nAs '+(sc.cotacoes||[]).length+' cotação(ões) cadastrada(s) também serão removidas.':'';if(!confirm('Excluir a Solicitação de Compra '+sc.id+'?'+aviso+'\n\nEsta ação não poderá ser desfeita.'))return;
+            try{
+                for(const cot of sc.cotacoes||[]){if(cot.docId){try{await m3BridgeAtual()?.excluirDocumento?.(cot.docId);}catch(e){}}else if(cot.anexoId)await excluirAnexoCotacaoLocal(cot.anexoId);}
+                await removerSolicitacaoCompraNuvem(sc.id);appData.solicitationesCompra=(appData.solicitationesCompra||[]).filter(s=>String(s.id)!==String(sc.id));saveAppData();renderAllViews();showToast('Solicitação de Compra '+sc.id+' excluída com sucesso.','success');
+            }catch(e){console.error(e);showToast('Não foi possível excluir a Solicitação de Compra na nuvem.','warning');}
         }
 
-        function iniciarOuAbrirCotacao(scId) {
-            if (!currentIsAdmin && (currentRole !== 'compras' || !podeAcaoSite('compras-andamento','editar'))) { showToast('Seu acesso não permite editar cotações.', 'warning'); return; }
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (sc.status === 'aberto') {
-                sc.status = 'em_cotacao';
-                saveAppData();
-            }
+        async function iniciarOuAbrirCotacao(scId) {
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','editar'))){showToast('Seu acesso não permite editar cotações.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;
+            if(sc.status==='aberto'){const antigo=sc.status;sc.status='em_cotacao';try{await persistirSolicitacaoCompraNuvem(sc);}catch(e){sc.status=antigo;showToast('Não foi possível iniciar a cotação na nuvem.','warning');return;}saveAppData();}
             switchTab('compras-andamento');
         }
 
@@ -2893,8 +2779,8 @@ main{scroll-behavior:auto}
                             const qtd=Number(item.qtdComprar||0), valorUnitario=Number(cot.precos?.[item.id]||0), valorTotal=qtd*valorUnitario;
                             return `<tr class="border-b border-slate-800/40"><td class="py-2 font-medium text-slate-300">${escapeHtmlCompra(item.nome)}</td><td class="py-2 text-center font-mono text-slate-300">${qtd} ${escapeHtmlCompra(unidadeItemCompra(sc,item))}</td><td class="py-2 text-center font-mono text-slate-200">${formatarMoedaBRCompra(valorUnitario)}</td><td class="py-2 text-right font-mono font-bold text-emerald-400">${formatarMoedaBRCompra(valorTotal)}</td></tr>`;
                         }).join('');
-                        const editar=['em_cotacao','recusado_diretoria'].includes(sc.status)?`<button onclick="abrirModalAdicionarCotacao('${sc.id}','${cot.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] text-amber-300" title="Editar fornecedor, valores e anexo desta cotação"><i class="fa-solid fa-pen-to-square mr-1"></i>Editar cotação</button>`:'';
-                        cotacoesHtml += `<div class="bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden"><div class="flex justify-between gap-2 items-center border-b border-slate-800 p-3"><div><div class="font-bold text-slate-200 text-xs"><i class="fa-solid fa-building-flag text-purple-400 mr-1.5"></i>${escapeHtmlCompra(cot.fornecedor)}</div><div class="text-[10px] text-slate-500 mt-1">Total da cotação: <strong class="text-slate-300">${formatarMoedaBRCompra(total)}</strong></div></div><div class="flex gap-2">${editar}<button onclick="abrirAnexoCotacao('${sc.id}','${cot.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-sky-300"><i class="fa-solid fa-paperclip mr-1"></i>Ver anexo</button></div></div><div class="p-3 overflow-x-auto"><table class="w-full text-xs"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="pb-2 text-left">Material</th><th class="pb-2 text-center">Quantidade</th><th class="pb-2 text-center">Unitário</th><th class="pb-2 text-right">Total</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
+                        const editar=['em_cotacao','recusado_diretoria'].includes(sc.status)?`<button onclick="abrirModalAdicionarCotacao('${sc.id}','${cot.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] text-amber-300" title="Editar fornecedor, valores e anexo desta cotação"><i class="fa-solid fa-pen-to-square mr-1"></i>Editar cotação</button>`:'';const excluirCot=['em_cotacao','recusado_diretoria'].includes(sc.status)?`<button onclick="excluirCotacao('${sc.id}','${cot.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-[10px] text-red-300"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>`:'';
+                        cotacoesHtml += `<div class="bg-slate-950/80 border border-slate-800 rounded-xl overflow-hidden"><div class="flex justify-between gap-2 items-center border-b border-slate-800 p-3"><div><div class="font-bold text-slate-200 text-xs"><i class="fa-solid fa-building-flag text-purple-400 mr-1.5"></i>${escapeHtmlCompra(cot.fornecedor)}</div><div class="text-[10px] text-slate-500 mt-1">Total da cotação: <strong class="text-slate-300">${formatarMoedaBRCompra(total)}</strong></div></div><div class="flex gap-2">${editar}${excluirCot}<button onclick="abrirAnexoCotacao('${sc.id}','${cot.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] text-sky-300"><i class="fa-solid fa-paperclip mr-1"></i>Ver anexo</button></div></div><div class="p-3 overflow-x-auto"><table class="w-full text-xs"><thead class="text-[10px] uppercase text-slate-500"><tr><th class="pb-2 text-left">Material</th><th class="pb-2 text-center">Quantidade</th><th class="pb-2 text-center">Unitário</th><th class="pb-2 text-right">Total</th></tr></thead><tbody>${linhas}</tbody></table></div></div>`;
                     });
                     cotacoesHtml += `</div>`;
                 }
@@ -2914,20 +2800,15 @@ main{scroll-behavior:auto}
             });
         }
 
-                function atualizarCriterioCompra(scId, criterio) {
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc || !['em_cotacao','recusado_diretoria'].includes(sc.status)) return;
-            sc.criterioCompra = criterio === 'preco_global' ? 'preco_global' : 'menor_preco';
-            if (sc.criterioCompra !== 'preco_global') sc.fornecedorGlobalCotacaoId = '';
-            saveAppData();
-            renderComprasCotacoes();
+                async function atualizarCriterioCompra(scId, criterio) {
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||!['em_cotacao','recusado_diretoria'].includes(sc.status))return;
+            const anterior={criterioCompra:sc.criterioCompra,fornecedorGlobalCotacaoId:sc.fornecedorGlobalCotacaoId};sc.criterioCompra=criterio==='preco_global'?'preco_global':'menor_preco';if(sc.criterioCompra!=='preco_global')sc.fornecedorGlobalCotacaoId='';
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderComprasCotacoes();}catch(e){Object.assign(sc,anterior);showToast('Não foi possível salvar o critério na nuvem.','warning');}
         }
 
-        function salvarFornecedorGlobal(scId, cotacaoId) {
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc) return;
-            sc.fornecedorGlobalCotacaoId = cotacaoId || '';
-            saveAppData();
+        async function salvarFornecedorGlobal(scId, cotacaoId) {
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const anterior=sc.fornecedorGlobalCotacaoId;sc.fornecedorGlobalCotacaoId=cotacaoId||'';
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();}catch(e){sc.fornecedorGlobalCotacaoId=anterior;showToast('Não foi possível salvar o fornecedor selecionado.','warning');}
         }
 
         function abrirModalAdicionarCotacao(scId, cotacaoId = '') {
@@ -2944,76 +2825,47 @@ main{scroll-behavior:auto}
         }
 
         async function salvarNovaCotacao(scId, cotacaoId = '') {
-            if (!currentIsAdmin && (currentRole !== 'compras' || !podeAcaoSite('compras-andamento','editar'))) { showToast('Seu acesso não permite editar cotações.', 'warning'); return; }
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','editar'))){showToast('Seu acesso não permite editar cotações.','warning');return;}
             const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const existente=cotacaoId?sc.cotacoes?.find(c=>c.id===cotacaoId):null;
             const fornecedor=document.getElementById('cot_fornecedor').value.trim(),arquivoEl=document.getElementById('cot_arquivo');if(!fornecedor){showToast('Informe o nome do fornecedor.','warning');return;}
-            if(!existente && !(arquivoEl.files&&arquivoEl.files[0])){showToast('Anexe o documento da cotação antes de salvar.','warning');return;}
-            const precos={};let invalido=false;sc.itens.forEach(item=>{const v=parseFloat(document.getElementById(`cot_preco_${item.id}`).value)||0;if(v<=0)invalido=true;precos[item.id]=v;});if(invalido){showToast('Informe preço unitário maior que zero para todos os itens.','warning');return;}
-            const id=existente?.id||`COT-${Date.now()}-${Math.random().toString(36).slice(2,8)}`, anexoId=existente?.anexoId||`${sc.id}::${id}`;let arquivo=arquivoEl.files&&arquivoEl.files[0];
-            if(arquivo){try{await salvarAnexoCotacao(anexoId,arquivo);}catch(e){showToast('Não foi possível armazenar o arquivo da cotação neste navegador.','warning');return;}}
-            const registro={id,fornecedor,anexoId,anexoNome:arquivo?.name||existente?.anexoNome||'',anexoTipo:arquivo?.type||existente?.anexoTipo||'',anexoTamanho:arquivo?.size||existente?.anexoTamanho||0,precos};
-            if(existente)Object.assign(existente,registro);else sc.cotacoes.push(registro);saveAppData();closeModal();renderAllViews();showToast(existente?'Cotação atualizada com sucesso!':'Cotação e anexo adicionados com sucesso!','success');
+            if(!existente&&!(arquivoEl.files&&arquivoEl.files[0])){showToast('Anexe o documento da cotação antes de salvar.','warning');return;}
+            const precos={};let invalido=false;sc.itens.forEach(item=>{const v=parseFloat(document.getElementById('cot_preco_'+item.id).value)||0;if(v<=0)invalido=true;precos[item.id]=v;});if(invalido){showToast('Informe preço unitário maior que zero para todos os itens.','warning');return;}
+            const id=existente?.id||('COT-'+Date.now()+'-'+Math.random().toString(36).slice(2,8));let arquivo=arquivoEl.files&&arquivoEl.files[0],doc= null;
+            try{
+                if(arquivo)doc=await m3BridgeAtual()?.salvarDocumento?.({categoria:'cotacao',entidadeId:sc.id+'::'+id,tipoDocumento:'Cotação',arquivo,substituirId:existente?.docId||''});
+                const registro={id,fornecedor,docId:doc?.id||existente?.docId||'',storagePath:doc?.storage_path||existente?.storagePath||'',anexoId:existente?.anexoId||'',anexoNome:arquivo?.name||existente?.anexoNome||'',anexoTipo:arquivo?.type||existente?.anexoTipo||'',anexoTamanho:arquivo?.size||existente?.anexoTamanho||0,precos};
+                const backup=existente?{...existente,precos:{...(existente.precos||{})}}:null;if(existente)Object.assign(existente,registro);else sc.cotacoes.push(registro);
+                try{await persistirSolicitacaoCompraNuvem(sc);}catch(e){if(existente)Object.assign(existente,backup);else sc.cotacoes=sc.cotacoes.filter(c=>c.id!==id);if(doc?.id)try{await m3BridgeAtual()?.excluirDocumento?.(doc.id);}catch(_){}throw e;}
+                saveAppData();closeModal();renderAllViews();showToast(existente?'Cotação atualizada com sucesso!':'Cotação e anexo adicionados com sucesso!','success');
+            }catch(e){console.error(e);showToast(e?.message||'Não foi possível salvar a cotação na nuvem.','warning');}
         }
 
         // ALGORITHM: AUTOMATICALLY SELECTION OF BEST PRICE PER ITEM
+        async function excluirCotacao(scId,cotacaoId){
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','excluir'))){showToast('Seu acesso não permite excluir cotações.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId),cot=sc?.cotacoes?.find(c=>c.id===cotacaoId);if(!sc||!cot)return;if(!['em_cotacao','recusado_diretoria'].includes(sc.status)){showToast('Esta cotação não pode ser excluída após a geração da OC.','warning');return;}
+            if(!confirm('Excluir a cotação de '+(cot.fornecedor||'fornecedor')+'?'))return;
+            const backup=[...(sc.cotacoes||[])];sc.cotacoes=(sc.cotacoes||[]).filter(c=>c.id!==cotacaoId);
+            try{await persistirSolicitacaoCompraNuvem(sc);if(cot.docId)await m3BridgeAtual()?.excluirDocumento?.(cot.docId);else if(cot.anexoId)await excluirAnexoCotacaoLocal(cot.anexoId);saveAppData();renderAllViews();showToast('Cotação excluída com sucesso.','success');}
+            catch(e){sc.cotacoes=backup;console.error(e);showToast('Não foi possível excluir a cotação.','warning');}
+        }
         function gerarOrdemCompraMenorPreco(scId) {
             const sc = appData.solicitationesCompra.find(s => s.id === scId);
             if (sc) { sc.criterioCompra = 'menor_preco'; saveAppData(); }
             return gerarOrdemCompraSelecionada(scId);
         }
 
-        function gerarOrdemCompraSelecionada(scId) {
-            if (!currentIsAdmin && (currentRole !== 'compras' || !podeAcaoSite('compras-andamento','editar'))) { showToast('Seu acesso não permite gerar Ordem de Compra.', 'warning'); return; }
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc || !sc.cotacoes?.length) { showToast('Inclua ao menos uma cotação válida antes de gerar a OC.', 'warning'); return; }
-            const cotacaoInvalida = sc.cotacoes.some(cot => !cot.anexoNome || sc.itens.some(item => !(Number(cot.precos?.[item.id]) > 0)));
-            if (cotacaoInvalida) { showToast('Existe cotação sem anexo ou sem preço válido em todos os itens. Corrija antes de gerar a OC.', 'warning'); return; }
-
-            const criterio = sc.criterioCompra === 'preco_global' ? 'preco_global' : 'menor_preco';
-            const itensConsolidados = [];
-            let valorTotalGeral = 0;
-            let cotacaoGlobal = null;
-            if (criterio === 'preco_global') {
-                const select = document.getElementById(`fornecedor-global-${sc.id}`);
-                const cotacaoId = select?.value || sc.fornecedorGlobalCotacaoId || '';
-                cotacaoGlobal = sc.cotacoes.find(c => c.id === cotacaoId) || null;
-                if (!cotacaoGlobal) { showToast('Escolha o fornecedor da compra por preço global.', 'warning'); return; }
-                sc.fornecedorGlobalCotacaoId = cotacaoGlobal.id;
-            }
-
-            sc.itens.forEach(item => {
-                let precoUnitario = 0;
-                let fornecedor = '';
-                if (criterio === 'preco_global') {
-                    precoUnitario = Number(cotacaoGlobal.precos?.[item.id]) || 0;
-                    fornecedor = cotacaoGlobal.fornecedor;
-                } else {
-                    let menor = Infinity;
-                    sc.cotacoes.forEach(cot => {
-                        const p = Number(cot.precos?.[item.id]) || Infinity;
-                        if (p < menor) { menor = p; fornecedor = cot.fornecedor; }
-                    });
-                    precoUnitario = menor;
-                }
-                const totalItem = precoUnitario * Number(item.qtdComprar || 0);
-                valorTotalGeral += totalItem;
-                itensConsolidados.push({ itemId:item.id, nome:item.nome, unidade:unidadeItemCompra(sc, item), qtd:Number(item.qtdComprar||0), precoUnitario, fornecedor, menorPrecoUnitario:precoUnitario, fornecedorVencedor:fornecedor, totalItem });
-            });
-
-            sc.ordemCompra = {
-                numeroOC: 'OC-' + Math.floor(100000 + Math.random() * 900000),
-                dataGeracao: new Date().toISOString(),
-                valorTotal: valorTotalGeral,
-                criterioCompra: criterio,
-                criterioLabel: criterio === 'preco_global' ? `Preço global — ${cotacaoGlobal.fornecedor}` : 'Menor preço por item',
-                fornecedorGlobal: criterio === 'preco_global' ? cotacaoGlobal.fornecedor : '',
-                itensConsolidados
-            };
-            sc.status = 'oc_gerada';
-            if (sc.recusaDiretoria) sc.recusaDiretoriaResolvidaEm = new Date().toISOString();
-            saveAppData();
-            renderAllViews();
-            showToast(`Ordem de Compra ${sc.ordemCompra.numeroOC} gerada. Status: Aguardando aprovação da Diretoria Financeira.`, 'success');
+        async function gerarOrdemCompraSelecionada(scId) {
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','editar'))){showToast('Seu acesso não permite gerar Ordem de Compra.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||!sc.cotacoes?.length){showToast('Inclua ao menos uma cotação válida antes de gerar a OC.','warning');return;}
+            if(sc.cotacoes.some(cot=>!cot.anexoNome||sc.itens.some(item=>!(Number(cot.precos?.[item.id])>0)))){showToast('Existe cotação sem anexo ou sem preço válido em todos os itens. Corrija antes de gerar a OC.','warning');return;}
+            const criterio=sc.criterioCompra==='preco_global'?'preco_global':'menor_preco',itensConsolidados=[];let valorTotalGeral=0,cotacaoGlobal=null;
+            if(criterio==='preco_global'){const select=document.getElementById('fornecedor-global-'+sc.id),cotacaoId=select?.value||sc.fornecedorGlobalCotacaoId||'';cotacaoGlobal=sc.cotacoes.find(c=>c.id===cotacaoId)||null;if(!cotacaoGlobal){showToast('Escolha o fornecedor da compra por preço global.','warning');return;}sc.fornecedorGlobalCotacaoId=cotacaoGlobal.id;}
+            sc.itens.forEach(item=>{let precoUnitario=0,fornecedor='';if(criterio==='preco_global'){precoUnitario=Number(cotacaoGlobal.precos?.[item.id])||0;fornecedor=cotacaoGlobal.fornecedor;}else{let menor=Infinity;sc.cotacoes.forEach(cot=>{const p=Number(cot.precos?.[item.id])||Infinity;if(p<menor){menor=p;fornecedor=cot.fornecedor;}});precoUnitario=menor;}const totalItem=precoUnitario*Number(item.qtdComprar||0);valorTotalGeral+=totalItem;itensConsolidados.push({itemId:item.id,nome:item.nome,unidade:unidadeItemCompra(sc,item),qtd:Number(item.qtdComprar||0),precoUnitario,fornecedor,menorPrecoUnitario:precoUnitario,fornecedorVencedor:fornecedor,totalItem});});
+            const backup={ordemCompra:sc.ordemCompra,status:sc.status,recusaDiretoriaResolvidaEm:sc.recusaDiretoriaResolvidaEm};
+            sc.ordemCompra={numeroOC:'OC-'+Date.now().toString().slice(-8),dataGeracao:new Date().toISOString(),valorTotal:valorTotalGeral,criterioCompra:criterio,criterioLabel:criterio==='preco_global'?'Preço global — '+cotacaoGlobal.fornecedor:'Menor preço por item',fornecedorGlobal:criterio==='preco_global'?cotacaoGlobal.fornecedor:'',itensConsolidados};sc.status='oc_gerada';if(sc.recusaDiretoria)sc.recusaDiretoriaResolvidaEm=new Date().toISOString();
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+' gerada. Status: Aguardando aprovação da Diretoria.','success');}
+            catch(e){sc.ordemCompra=backup.ordemCompra;sc.status=backup.status;sc.recusaDiretoriaResolvidaEm=backup.recusaDiretoriaResolvidaEm;showToast('Não foi possível salvar a Ordem de Compra na nuvem.','warning');}
         }
 
         function renderComprasDiretoria() {
@@ -3048,34 +2900,20 @@ main{scroll-behavior:auto}
             setTimeout(() => document.getElementById('motivo-recusa-diretoria')?.focus(), 50);
         }
 
-        function confirmarRecusaDiretoria(scId) {
-            if (!currentIsAdmin && (currentRole !== 'diretoria' || !podeAcaoSite('compras-diretoria','editar'))) { showToast('Seu acesso não permite recusar Ordens de Compra.', 'warning'); return; }
-            const motivo = document.getElementById('motivo-recusa-diretoria')?.value.trim() || '';
-            if (!motivo) { showToast('Informe o motivo da recusa.', 'warning'); return; }
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc || sc.status !== 'oc_gerada') return;
-            const registro = {motivo, data:new Date().toISOString(), ocNumero:sc.ordemCompra?.numeroOC || ''};
-            sc.recusaDiretoria = registro;
-            sc.historicoRecusas = Array.isArray(sc.historicoRecusas) ? sc.historicoRecusas : [];
-            sc.historicoRecusas.push(registro);
-            sc.historicoDiretoria = Array.isArray(sc.historicoDiretoria) ? sc.historicoDiretoria : [];
-            sc.historicoDiretoria.push({tipo:'recusado',data:registro.data,ocNumero:registro.ocNumero,motivo});
-            sc.status = 'recusado_diretoria';
-            saveAppData();
-            closeModal();
-            renderAllViews();
-            showToast(`OC ${sc.ordemCompra?.numeroOC || ''} recusada e devolvida ao Setor de Compras.`, 'info');
+        async function confirmarRecusaDiretoria(scId) {
+            if(!currentIsAdmin&&(currentRole!=='diretoria'||!podeAcaoSite('compras-diretoria','editar'))){showToast('Seu acesso não permite recusar Ordens de Compra.','warning');return;}
+            const motivo=document.getElementById('motivo-recusa-diretoria')?.value.trim()||'';if(!motivo){showToast('Informe o motivo da recusa.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||sc.status!=='oc_gerada')return;const backup=JSON.parse(JSON.stringify(sc));
+            const registro={motivo,data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||''};sc.recusaDiretoria=registro;sc.historicoRecusas=Array.isArray(sc.historicoRecusas)?sc.historicoRecusas:[];sc.historicoRecusas.push(registro);sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];sc.historicoDiretoria.push({tipo:'recusado',data:registro.data,ocNumero:registro.ocNumero,motivo});sc.status='recusado_diretoria';
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();showToast('OC '+(sc.ordemCompra?.numeroOC||'')+' recusada e devolvida ao Setor de Compras.','info');}
+            catch(e){Object.assign(sc,backup);showToast('Não foi possível registrar a recusa na nuvem.','warning');}
         }
 
-        function aprovarDiretorFinanceiro(scId) {
-            if (!currentIsAdmin && (currentRole !== 'diretoria' || !podeAcaoSite('compras-diretoria','editar'))) { showToast('Seu acesso não permite aprovar Ordens de Compra.', 'warning'); return; }
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            sc.historicoDiretoria = Array.isArray(sc.historicoDiretoria) ? sc.historicoDiretoria : [];
-            sc.historicoDiretoria.push({tipo:'aprovado',data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||'',motivo:''});
-            sc.status = 'enviado_financeiro';
-            saveAppData();
-            renderAllViews();
-            showToast(`Ordem de Compra ${sc.ordemCompra.numeroOC}: Compra aprovada. Status: Enviado ao Financeiro.`, "success");
+        async function aprovarDiretorFinanceiro(scId) {
+            if(!currentIsAdmin&&(currentRole!=='diretoria'||!podeAcaoSite('compras-diretoria','editar'))){showToast('Seu acesso não permite aprovar Ordens de Compra.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const backup=JSON.parse(JSON.stringify(sc));sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];sc.historicoDiretoria.push({tipo:'aprovado',data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||'',motivo:''});sc.status='enviado_financeiro';
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+': Compra aprovada. Status: Enviado ao Financeiro.','success');}
+            catch(e){Object.assign(sc,backup);showToast('Não foi possível registrar a aprovação na nuvem.','warning');}
         }
 
         function docsFinanceirosCompra(sc) { return Array.isArray(sc?.documentosFiscais) ? sc.documentosFiscais : []; }
@@ -3123,7 +2961,7 @@ main{scroll-behavior:auto}
                 } else {
                     docsFinanceirosCompra(sc).forEach(doc => {
                         const destaque = String(doc.tipo||'').toLowerCase().includes('comprovante') ? 'text-emerald-300 border-emerald-500/30 bg-emerald-500/10' : 'text-teal-300 border-slate-700 bg-slate-800';
-                        docListHtml += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg ${destaque} border text-xs"><i class="fa-solid fa-file-pdf"></i> ${escapeHtmlCompra(doc.tipo)}: ${escapeHtmlCompra(doc.nome)}</span>`;
+                        docListHtml += doc.docId ? `<button onclick="abrirDocumentoFinanceiro('${doc.docId}')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg ${destaque} border text-xs hover:opacity-90"><i class="fa-solid fa-file-pdf"></i> ${escapeHtmlCompra(doc.tipo)}: ${escapeHtmlCompra(doc.nome)}</button>` : `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg ${destaque} border text-xs"><i class="fa-solid fa-file-pdf"></i> ${escapeHtmlCompra(doc.tipo)}: ${escapeHtmlCompra(doc.nome)} (legado)</span>`;
                     });
                 }
 
@@ -3185,31 +3023,17 @@ main{scroll-behavior:auto}
             document.getElementById('appModal').classList.remove('hidden');
         }
 
-        function salvarDocumentoFiscal(scId) {
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc) return;
-            const tipo = document.getElementById('doc_tipo')?.value || '';
-            const fileEl = document.getElementById('doc_file');
-            const arquivo = fileEl?.files?.[0];
-            if (!arquivo) { showToast('Selecione o arquivo que deseja anexar.', 'warning'); return; }
-            sc.documentosFiscais = Array.isArray(sc.documentosFiscais) ? sc.documentosFiscais : [];
-            sc.documentosFiscais.push({ tipo, nome: arquivo.name, data: new Date().toISOString() });
-            atualizarEtapaFinanceira(sc);
-            saveAppData(); closeModal(); renderAllViews();
-            if (sc.status === 'pagamento_comprovado') showToast('Comprovante de pagamento anexado. A compra está pronta para finalização.', 'success');
-            else if (sc.status === 'aguardando_comprovante') showToast('Documento fiscal anexado. Próxima etapa: comprovante de pagamento.', 'success');
-            else showToast('Documento anexado com sucesso.', 'success');
+        async function salvarDocumentoFiscal(scId) {
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const tipo=document.getElementById('doc_tipo')?.value||'',arquivo=document.getElementById('doc_file')?.files?.[0];if(!arquivo){showToast('Selecione o arquivo que deseja anexar.','warning');return;}
+            try{const d=await m3BridgeAtual()?.salvarDocumento?.({categoria:'financeiro',entidadeId:sc.id,tipoDocumento:tipo,arquivo});if(!d?.id)throw new Error('Falha ao registrar o arquivo.');sc.documentosFiscais=Array.isArray(sc.documentosFiscais)?sc.documentosFiscais:[];sc.documentosFiscais.push({id:d.id,docId:d.id,storagePath:d.storage_path,tipo,nome:d.nome||arquivo.name,mime:d.mime||arquivo.type,tamanho:d.tamanho||arquivo.size,data:d.created_at||new Date().toISOString()});atualizarEtapaFinanceira(sc);await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();if(sc.status==='pagamento_comprovado')showToast('Comprovante de pagamento anexado. A compra está pronta para finalização.','success');else if(sc.status==='aguardando_comprovante')showToast('Documento fiscal anexado. Próxima etapa: comprovante de pagamento.','success');else showToast('Documento anexado com sucesso.','success');}
+            catch(e){console.error(e);showToast(e?.message||'Não foi possível salvar o documento financeiro na nuvem.','warning');}
         }
 
-        function finalizarCompra(scId) {
-            if (!currentIsAdmin && (currentRole !== 'compras' || !podeAcaoSite('compras-finalizacao','editar'))) { showToast('Seu acesso não permite finalizar a compra.', 'warning'); return; }
-            const sc = appData.solicitationesCompra.find(s => s.id === scId);
-            if (!sc) return;
-            atualizarEtapaFinanceira(sc);
-            if (!temFiscalCompra(sc)) { showToast('Antes de finalizar, anexe a Nota Fiscal ou o Boleto.', 'warning'); return; }
-            if (!temComprovantePagamento(sc)) { showToast('A compra só pode ser finalizada após anexar o comprovante de pagamento.', 'warning'); return; }
-            sc.status = 'finalizado'; sc.dataFinalizacao = new Date().toISOString();
-            saveAppData(); renderAllViews(); showToast('Compra finalizada e arquivada com comprovante de pagamento.', 'success');
+        async function finalizarCompra(scId) {
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-finalizacao','editar'))){showToast('Seu acesso não permite finalizar a compra.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;atualizarEtapaFinanceira(sc);if(!temFiscalCompra(sc)){showToast('Antes de finalizar, anexe a Nota Fiscal ou o Boleto.','warning');return;}if(!temComprovantePagamento(sc)){showToast('A compra só pode ser finalizada após anexar o comprovante de pagamento.','warning');return;}const antigo=sc.status;sc.status='finalizado';sc.dataFinalizacao=new Date().toISOString();
+            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Compra finalizada e arquivada com comprovante de pagamento.','success');}
+            catch(e){sc.status=antigo;delete sc.dataFinalizacao;showToast('Não foi possível finalizar a compra na nuvem.','warning');}
         }
 
         function closeModal() {
