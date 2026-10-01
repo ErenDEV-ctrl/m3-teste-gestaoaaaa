@@ -2732,7 +2732,15 @@ main{scroll-behavior:auto}
         async function iniciarOuAbrirCotacao(scId) {
             if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','editar'))){showToast('Seu acesso não permite editar cotações.','warning');return;}
             const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;
-            if(sc.status==='aberto'){const antigo=sc.status;sc.status='em_cotacao';try{await persistirSolicitacaoCompraNuvem(sc);}catch(e){sc.status=antigo;showToast('Não foi possível iniciar a cotação na nuvem.','warning');return;}saveAppData();}
+            if(sc.status==='aberto'){
+                const antigo=sc.status;
+                try{transicionarCompra(sc,'em_cotacao');await persistirSolicitacaoCompraNuvem(sc);}
+                catch(e){sc.status=antigo;console.error(e);showToast(e?.message||'Não foi possível iniciar a cotação na nuvem.','warning');return;}
+                saveAppData();
+            } else if(!['em_cotacao','recusado_diretoria'].includes(sc.status)) {
+                showToast('Esta solicitação não está na etapa de cotação.','warning');
+                return;
+            }
             switchTab('compras-andamento');
         }
 
@@ -2857,15 +2865,24 @@ main{scroll-behavior:auto}
 
         async function gerarOrdemCompraSelecionada(scId) {
             if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-andamento','editar'))){showToast('Seu acesso não permite gerar Ordem de Compra.','warning');return;}
-            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||!sc.cotacoes?.length){showToast('Inclua ao menos uma cotação válida antes de gerar a OC.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);
+            if(!sc||!['em_cotacao','recusado_diretoria'].includes(sc.status)){showToast('A Ordem de Compra só pode ser gerada após a etapa de cotação.','warning');return;}
+            if(!sc.cotacoes?.length){showToast('Inclua ao menos uma cotação válida antes de gerar a OC.','warning');return;}
             if(sc.cotacoes.some(cot=>!cot.anexoNome||sc.itens.some(item=>!(Number(cot.precos?.[item.id])>0)))){showToast('Existe cotação sem anexo ou sem preço válido em todos os itens. Corrija antes de gerar a OC.','warning');return;}
             const criterio=sc.criterioCompra==='preco_global'?'preco_global':'menor_preco',itensConsolidados=[];let valorTotalGeral=0,cotacaoGlobal=null;
             if(criterio==='preco_global'){const select=document.getElementById('fornecedor-global-'+sc.id),cotacaoId=select?.value||sc.fornecedorGlobalCotacaoId||'';cotacaoGlobal=sc.cotacoes.find(c=>c.id===cotacaoId)||null;if(!cotacaoGlobal){showToast('Escolha o fornecedor da compra por preço global.','warning');return;}sc.fornecedorGlobalCotacaoId=cotacaoGlobal.id;}
             sc.itens.forEach(item=>{let precoUnitario=0,fornecedor='';if(criterio==='preco_global'){precoUnitario=Number(cotacaoGlobal.precos?.[item.id])||0;fornecedor=cotacaoGlobal.fornecedor;}else{let menor=Infinity;sc.cotacoes.forEach(cot=>{const p=Number(cot.precos?.[item.id])||Infinity;if(p<menor){menor=p;fornecedor=cot.fornecedor;}});precoUnitario=menor;}const totalItem=precoUnitario*Number(item.qtdComprar||0);valorTotalGeral+=totalItem;itensConsolidados.push({itemId:item.id,nome:item.nome,unidade:unidadeItemCompra(sc,item),qtd:Number(item.qtdComprar||0),precoUnitario,fornecedor,menorPrecoUnitario:precoUnitario,fornecedorVencedor:fornecedor,totalItem});});
             const backup={ordemCompra:sc.ordemCompra,status:sc.status,recusaDiretoriaResolvidaEm:sc.recusaDiretoriaResolvidaEm};
-            sc.ordemCompra={numeroOC:'OC-'+Date.now().toString().slice(-8),dataGeracao:new Date().toISOString(),valorTotal:valorTotalGeral,criterioCompra:criterio,criterioLabel:criterio==='preco_global'?'Preço global — '+cotacaoGlobal.fornecedor:'Menor preço por item',fornecedorGlobal:criterio==='preco_global'?cotacaoGlobal.fornecedor:'',itensConsolidados};sc.status='oc_gerada';if(sc.recusaDiretoria)sc.recusaDiretoriaResolvidaEm=new Date().toISOString();
-            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+' gerada. Status: Aguardando aprovação da Diretoria.','success');}
-            catch(e){sc.ordemCompra=backup.ordemCompra;sc.status=backup.status;sc.recusaDiretoriaResolvidaEm=backup.recusaDiretoriaResolvidaEm;showToast('Não foi possível salvar a Ordem de Compra na nuvem.','warning');}
+            sc.ordemCompra={numeroOC:'OC-'+Date.now().toString().slice(-8),dataGeracao:new Date().toISOString(),valorTotal:valorTotalGeral,criterioCompra:criterio,criterioLabel:criterio==='preco_global'?'Preço global — '+cotacaoGlobal.fornecedor:'Menor preço por item',fornecedorGlobal:criterio==='preco_global'?cotacaoGlobal.fornecedor:'',itensConsolidados};
+            try{
+                transicionarCompra(sc,'oc_gerada');
+                if(sc.recusaDiretoria)sc.recusaDiretoriaResolvidaEm=new Date().toISOString();
+                await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();
+                showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+' gerada. Status: Aguardando aprovação da Diretoria.','success');
+            } catch(e){
+                sc.ordemCompra=backup.ordemCompra;sc.status=backup.status;sc.recusaDiretoriaResolvidaEm=backup.recusaDiretoriaResolvidaEm;
+                console.error(e);showToast(e?.message||'Não foi possível salvar a Ordem de Compra na nuvem.','warning');
+            }
         }
 
         function renderComprasDiretoria() {
@@ -2903,28 +2920,60 @@ main{scroll-behavior:auto}
         async function confirmarRecusaDiretoria(scId) {
             if(!currentIsAdmin&&(currentRole!=='diretoria'||!podeAcaoSite('compras-diretoria','editar'))){showToast('Seu acesso não permite recusar Ordens de Compra.','warning');return;}
             const motivo=document.getElementById('motivo-recusa-diretoria')?.value.trim()||'';if(!motivo){showToast('Informe o motivo da recusa.','warning');return;}
-            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||sc.status!=='oc_gerada')return;const backup=JSON.parse(JSON.stringify(sc));
-            const registro={motivo,data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||''};sc.recusaDiretoria=registro;sc.historicoRecusas=Array.isArray(sc.historicoRecusas)?sc.historicoRecusas:[];sc.historicoRecusas.push(registro);sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];sc.historicoDiretoria.push({tipo:'recusado',data:registro.data,ocNumero:registro.ocNumero,motivo});sc.status='recusado_diretoria';
-            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();showToast('OC '+(sc.ordemCompra?.numeroOC||'')+' recusada e devolvida ao Setor de Compras.','info');}
-            catch(e){Object.assign(sc,backup);showToast('Não foi possível registrar a recusa na nuvem.','warning');}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||sc.status!=='oc_gerada'){showToast('Esta compra não está aguardando decisão da Diretoria.','warning');return;}
+            const backup=JSON.parse(JSON.stringify(sc));
+            const registro={motivo,data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||''};
+            sc.recusaDiretoria=registro;sc.historicoRecusas=Array.isArray(sc.historicoRecusas)?sc.historicoRecusas:[];sc.historicoRecusas.push(registro);sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];sc.historicoDiretoria.push({tipo:'recusado',data:registro.data,ocNumero:registro.ocNumero,motivo});
+            try{transicionarCompra(sc,'recusado_diretoria');await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();showToast('OC '+(sc.ordemCompra?.numeroOC||'')+' recusada e devolvida ao Setor de Compras.','info');}
+            catch(e){Object.assign(sc,backup);console.error(e);showToast(e?.message||'Não foi possível registrar a recusa na nuvem.','warning');}
         }
 
         async function aprovarDiretorFinanceiro(scId) {
             if(!currentIsAdmin&&(currentRole!=='diretoria'||!podeAcaoSite('compras-diretoria','editar'))){showToast('Seu acesso não permite aprovar Ordens de Compra.','warning');return;}
-            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const backup=JSON.parse(JSON.stringify(sc));sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];sc.historicoDiretoria.push({tipo:'aprovado',data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||'',motivo:''});sc.status='enviado_financeiro';
-            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+': Compra aprovada. Status: Enviado ao Financeiro.','success');}
-            catch(e){Object.assign(sc,backup);showToast('Não foi possível registrar a aprovação na nuvem.','warning');}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc||sc.status!=='oc_gerada'){showToast('Esta compra não está aguardando aprovação da Diretoria.','warning');return;}
+            const backup=JSON.parse(JSON.stringify(sc));
+            sc.historicoDiretoria=Array.isArray(sc.historicoDiretoria)?sc.historicoDiretoria:[];
+            sc.historicoDiretoria.push({tipo:'aprovado',data:new Date().toISOString(),ocNumero:sc.ordemCompra?.numeroOC||'',motivo:''});
+            try{transicionarCompra(sc,'enviado_financeiro');await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Ordem de Compra '+sc.ordemCompra.numeroOC+': Compra aprovada. Status: Enviado ao Financeiro.','success');}
+            catch(e){Object.assign(sc,backup);console.error(e);showToast(e?.message||'Não foi possível registrar a aprovação na nuvem.','warning');}
         }
 
         function docsFinanceirosCompra(sc) { return Array.isArray(sc?.documentosFiscais) ? sc.documentosFiscais : []; }
         function temFiscalCompra(sc) { return docsFinanceirosCompra(sc).some(d => { const t=String(d?.tipo||'').toLowerCase(); return t.includes('nota fiscal') || t.includes('boleto'); }); }
         function temComprovantePagamento(sc) { return docsFinanceirosCompra(sc).some(d => String(d?.tipo||'').toLowerCase().includes('comprovante')); }
+
+        const FLUXO_COMPRA_TRANSICOES = {
+            aberto: ['em_cotacao'],
+            em_cotacao: ['oc_gerada'],
+            recusado_diretoria: ['oc_gerada'],
+            oc_gerada: ['enviado_financeiro','recusado_diretoria'],
+            enviado_financeiro: ['aguardando_comprovante'],
+            aguardando_comprovante: ['pagamento_comprovado'],
+            pagamento_comprovado: ['finalizado'],
+            finalizado: []
+        };
+        function podeTransicionarCompra(atual, proximo) {
+            if (atual === proximo) return true;
+            return (FLUXO_COMPRA_TRANSICOES[atual] || []).includes(proximo);
+        }
+        function transicionarCompra(sc, proximo) {
+            const atual=String(sc?.status||'');
+            if (!sc || !podeTransicionarCompra(atual,proximo)) {
+                throw new Error('Etapa inválida no processo de compras: '+atual+' → '+proximo);
+            }
+            sc.status=proximo;
+            return proximo;
+        }
+
         function atualizarEtapaFinanceira(sc) {
-            if (!sc || sc.status === 'finalizado') return;
+            if (!sc) return '';
             const fiscal=temFiscalCompra(sc), comprovante=temComprovantePagamento(sc);
-            if (fiscal && comprovante) sc.status='pagamento_comprovado';
-            else if (fiscal) sc.status='aguardando_comprovante';
-            else sc.status='enviado_financeiro';
+            if (sc.status === 'enviado_financeiro' && fiscal) {
+                transicionarCompra(sc,'aguardando_comprovante');
+            } else if (sc.status === 'aguardando_comprovante' && fiscal && comprovante) {
+                transicionarCompra(sc,'pagamento_comprovado');
+            }
+            return sc.status;
         }
 
         function renderComprasFinalizacao() {
@@ -3024,16 +3073,39 @@ main{scroll-behavior:auto}
         }
 
         async function salvarDocumentoFiscal(scId) {
-            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;const tipo=document.getElementById('doc_tipo')?.value||'',arquivo=document.getElementById('doc_file')?.files?.[0];if(!arquivo){showToast('Selecione o arquivo que deseja anexar.','warning');return;}
-            try{const d=await m3BridgeAtual()?.salvarDocumento?.({categoria:'financeiro',entidadeId:sc.id,tipoDocumento:tipo,arquivo});if(!d?.id)throw new Error('Falha ao registrar o arquivo.');sc.documentosFiscais=Array.isArray(sc.documentosFiscais)?sc.documentosFiscais:[];sc.documentosFiscais.push({id:d.id,docId:d.id,storagePath:d.storage_path,tipo,nome:d.nome||arquivo.name,mime:d.mime||arquivo.type,tamanho:d.tamanho||arquivo.size,data:d.created_at||new Date().toISOString()});atualizarEtapaFinanceira(sc);await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();if(sc.status==='pagamento_comprovado')showToast('Comprovante de pagamento anexado. A compra está pronta para finalização.','success');else if(sc.status==='aguardando_comprovante')showToast('Documento fiscal anexado. Próxima etapa: comprovante de pagamento.','success');else showToast('Documento anexado com sucesso.','success');}
-            catch(e){console.error(e);showToast(e?.message||'Não foi possível salvar o documento financeiro na nuvem.','warning');}
+            if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-finalizacao','editar'))){showToast('Seu acesso não permite anexar documentos financeiros.','warning');return;}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;
+            if(!['enviado_financeiro','aguardando_comprovante'].includes(sc.status)){showToast('Os documentos financeiros só podem ser anexados após a aprovação da Diretoria.','warning');return;}
+            const tipo=document.getElementById('doc_tipo')?.value||'',arquivo=document.getElementById('doc_file')?.files?.[0];if(!arquivo){showToast('Selecione o arquivo que deseja anexar.','warning');return;}
+            const isComprovante=String(tipo).toLowerCase().includes('comprovante');
+            if(isComprovante&&sc.status!=='aguardando_comprovante'){showToast('Primeiro anexe a Nota Fiscal ou o Boleto. O comprovante de pagamento é a etapa seguinte.','warning');return;}
+            if(!isComprovante&&sc.status==='aguardando_comprovante'&&!temFiscalCompra(sc)){showToast('A etapa fiscal precisa ser concluída antes do comprovante.','warning');return;}
+            const backup=JSON.parse(JSON.stringify(sc));let d=null;
+            try{
+                d=await m3BridgeAtual()?.salvarDocumento?.({categoria:'financeiro',entidadeId:sc.id,tipoDocumento:tipo,arquivo});if(!d?.id)throw new Error('Falha ao registrar o arquivo.');
+                sc.documentosFiscais=Array.isArray(sc.documentosFiscais)?sc.documentosFiscais:[];
+                sc.documentosFiscais.push({id:d.id,docId:d.id,storagePath:d.storage_path,tipo,nome:d.nome||arquivo.name,mime:d.mime||arquivo.type,tamanho:d.tamanho||arquivo.size,data:d.created_at||new Date().toISOString()});
+                atualizarEtapaFinanceira(sc);
+                await persistirSolicitacaoCompraNuvem(sc);saveAppData();closeModal();renderAllViews();
+                if(sc.status==='pagamento_comprovado')showToast('Comprovante de pagamento anexado. A compra está pronta para finalização.','success');
+                else if(sc.status==='aguardando_comprovante')showToast('Documento fiscal anexado. Próxima etapa: comprovante de pagamento.','success');
+                else showToast('Documento anexado com sucesso.','success');
+            } catch(e){
+                Object.assign(sc,backup);
+                if(d?.id){try{await m3BridgeAtual()?.excluirDocumento?.(d.id);}catch(_){}}
+                console.error(e);showToast(e?.message||'Não foi possível salvar o documento financeiro na nuvem.','warning');
+            }
         }
 
         async function finalizarCompra(scId) {
             if(!currentIsAdmin&&(currentRole!=='compras'||!podeAcaoSite('compras-finalizacao','editar'))){showToast('Seu acesso não permite finalizar a compra.','warning');return;}
-            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;atualizarEtapaFinanceira(sc);if(!temFiscalCompra(sc)){showToast('Antes de finalizar, anexe a Nota Fiscal ou o Boleto.','warning');return;}if(!temComprovantePagamento(sc)){showToast('A compra só pode ser finalizada após anexar o comprovante de pagamento.','warning');return;}const antigo=sc.status;sc.status='finalizado';sc.dataFinalizacao=new Date().toISOString();
-            try{await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Compra finalizada e arquivada com comprovante de pagamento.','success');}
-            catch(e){sc.status=antigo;delete sc.dataFinalizacao;showToast('Não foi possível finalizar a compra na nuvem.','warning');}
+            const sc=appData.solicitationesCompra.find(s=>s.id===scId);if(!sc)return;
+            if(sc.status!=='pagamento_comprovado'){showToast('A compra só pode ser finalizada depois da etapa “Pagamento comprovado”.','warning');return;}
+            if(!temFiscalCompra(sc)){showToast('Antes de finalizar, anexe a Nota Fiscal ou o Boleto.','warning');return;}
+            if(!temComprovantePagamento(sc)){showToast('A compra só pode ser finalizada após anexar o comprovante de pagamento.','warning');return;}
+            const antigo=sc.status,antigaData=sc.dataFinalizacao;sc.dataFinalizacao=new Date().toISOString();
+            try{transicionarCompra(sc,'finalizado');await persistirSolicitacaoCompraNuvem(sc);saveAppData();renderAllViews();showToast('Compra finalizada e arquivada com comprovante de pagamento.','success');}
+            catch(e){sc.status=antigo;sc.dataFinalizacao=antigaData;console.error(e);showToast(e?.message||'Não foi possível finalizar a compra na nuvem.','warning');}
         }
 
         function closeModal() {
