@@ -69,6 +69,8 @@ declare i jsonb;
 begin
  if tg_op='UPDATE' then
  perform m3_integracao.exigir(new.projeto_id=old.projeto_id and new.solicitante_id is not distinct from old.solicitante_id and new.payload->'itens'=old.payload->'itens' and new.payload->>'justificativa' is not distinct from old.payload->>'justificativa','A solicitação original é imutável; altere apenas o atendimento');return new;end if;
+ perform m3_integracao.exigir(m3_integracao.ativo() and exists(select 1 from public.perfis p where p.id=auth.uid() and p.papel<>'consulta' and (p.papel='admin' or (p.setor='operacional' and new.solicitante_id=p.id))) and new.status='pendente','Seu perfil não permite criar esta solicitação');
+ perform m3_integracao.exigir(length(trim(new.payload->>'justificativa')) between 10 and 2000,'Justificativa de 10 a 2.000 caracteres');
  perform m3_integracao.exigir(jsonb_typeof(new.payload->'itens')='array' and jsonb_array_length(new.payload->'itens') between 1 and 100,'Informe de 1 a 100 itens');
  for i in select value from jsonb_array_elements(new.payload->'itens') loop
  perform m3_integracao.exigir(length(trim(i->>'nome')) between 1 and 200 and jsonb_typeof(i->'qtdSolicitada')='number' and (i->>'qtdSolicitada')::numeric>0 and (i->>'qtdSolicitada')::numeric<=1000000,'Nome e quantidade do item inválidos');
