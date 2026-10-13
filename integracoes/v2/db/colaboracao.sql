@@ -1,6 +1,7 @@
 -- Additive release: invoice reference, request items, private images and chat.
 alter table public.gdc_lancamentos add column numero_nota_fiscal text check(length(numero_nota_fiscal)<=60);
 alter table public.inv_movimentacoes add column numero_nota_fiscal text check(length(numero_nota_fiscal)<=60);
+create unique index m3_compra_requisicao_unica on public.m3_solicitacoes_compra(requisicao_origem_id) where requisicao_origem_id is not null;
 create function m3_integracao.solicitacao_acesso(p_id text) returns boolean language sql stable security definer set search_path='' as $$
  select m3_integracao.ativo() and exists(select 1 from public.m3_requisicoes_estoque r join public.perfis p on p.id=auth.uid()
  where r.id=p_id and m3_integracao.projeto(r.projeto_id) and (p.papel='admin' or p.setor in ('estoque','compras','financeiro','diretoria') or r.solicitante_id=p.id));
