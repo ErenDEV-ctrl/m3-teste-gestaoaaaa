@@ -1,0 +1,1 @@
+globalThis.M3Regras={centavos(value){if(typeof value!=='number'||!Number.isFinite(value)||value<0)throw Error('Valor inválido');const cents=Math.round(value*100);if(!Number.isSafeInteger(cents)||Math.abs(value*100-cents)>0.000001)throw Error('Valor deve ter duas casas decimais');return cents;}};
