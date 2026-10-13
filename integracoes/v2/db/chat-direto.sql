@@ -24,7 +24,7 @@ begin
  if p_acao='listar' then
  select coalesce(jsonb_agg(to_jsonb(x) order by x.sequencia),'[]'::jsonb) into resp from (select * from public.m3_chat_mensagens where ((remetente_id=u and destinatario_id=p_destinatario) or (destinatario_id=u and remetente_id=p_destinatario)) and (p_antes is null or sequencia<p_antes) order by sequencia desc limit 200) x;return resp;
  elsif p_acao='enviar' then
- if not exists(select 1 from public.perfis where id=u and papel<>'consulta') then raise exception 'Perfil de consulta não pode enviar mensagens' using errcode='42501';end if;
+ -- Every active user may send private chat messages; business write permissions remain separate.
  perform m3_integracao.exigir(p_chave is not null and length(trim(p_texto)) between 1 and 2000,'Mensagem de 1 a 2.000 caracteres');
  perform pg_advisory_xact_lock(hashtextextended(p_chave::text,0));select * into m from public.m3_chat_mensagens where chave=p_chave;
  if found then perform m3_integracao.exigir(m.remetente_id=u and m.destinatario_id=p_destinatario and m.texto=trim(p_texto),'Chave já usada para outra mensagem');return to_jsonb(m);end if;
