@@ -11,7 +11,7 @@
  const records=(...types)=>(ctx?.registros||[]).filter(r=>types.includes(r.tipo));
  const title=r=>r.dados.descricao||r.dados.titulo||r.codigo||r.referencia||tabs[r.tipo]||r.tipo;
  const status=r=>r.status.replaceAll('_',' ');
- const button=(label,action,id='')=>`<button type="button" class="evo-button" data-evo-action="${esc(action)}" data-evo-id="${esc(id)}">${esc(label)}</button>`;
+ const button=(label,action,id='')=>`<button type="button" class="evo-button" data-evo-action="${esc(action)}" data-evo-id="${esc(id)}"><i class="fa-solid ${({patrimonio:"fa-building",frotas:"fa-car",emprestimos:"fa-handshake",manutencoes:"fa-screwdriver-wrench",baixas:"fa-box-archive",recebimentos:"fa-file-invoice",entregas:"fa-truck-fast",inventarios:"fa-clipboard-check",conciliacao:"fa-scale-balanced",custos:"fa-chart-pie",receitas:"fa-coins",painel:"fa-chart-line",validacoes:"fa-check-double",acessos:"fa-user-shield"})[key]}" aria-hidden="true" style="width:16px;margin-right:8px"></i>${esc(label)}</button>`;
  const selectOptions=(rows,field='id',label='nome')=>rows.map(r=>[r[field],r[label]]);
  const field=(key,label,type='text',options=[],value='')=>({key,label,type,options,value});
  const projects=()=>selectOptions(ctx.projetos);
