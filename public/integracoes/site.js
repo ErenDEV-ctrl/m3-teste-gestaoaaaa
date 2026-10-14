@@ -188,3 +188,4 @@
  const originalLogout=logoutSiteM3;logoutSiteM3=async function(){window.M3Chat?.reset();window.M3Frotas?.stop();return originalLogout();};
  install();
 })();
+(()=>{const s=document.createElement('script');s.src='integracoes/cotacoes.js';document.head.appendChild(s);})();
