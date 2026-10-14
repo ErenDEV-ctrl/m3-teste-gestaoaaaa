@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const lab=location.pathname.endsWith('/homologacao.html');
- let dialog=null,busy=false;
+ let dialog=null,busy=false,pendingAction=null;
  const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  async function ready(win=window){for(let n=0;n<200;n++){const b=win.document.getElementById('legacyFrame')?.contentWindow?.M3Bridge;if(b?.demoEntrar)return b;await pause(100);}throw Error('O módulo não ficou disponível. Reabra a demonstração.');}
  // Used only by the same-origin demonstration frame after server authentication.
@@ -25,10 +25,15 @@
    document.body.appendChild(dialog);dialog.showModal();dialog.querySelector('[data-demo="fechar"]').focus();
    dialog.addEventListener('close',()=>{dialog.remove();dialog=null;});
    dialog.addEventListener('click',async e=>{
-    const action=e.target.closest('[data-demo]')?.dataset.demo;if(!action||busy)return;
+    let action=e.target.closest('[data-demo]')?.dataset.demo;if(!action||busy)return;
     if(action==='fechar'){dialog.close();return;}
-    const aviso=action==='limpar'?'Limpar todos os cadastros, lançamentos e anexos criados na demonstração? Os usuários de teste e o rastro técnico serão preservados.':'Limpar os testes atuais e recriar os exemplos da demonstração?';
-    if(!confirm(aviso))return;
+    if(action==='cancelar'){pendingAction=null;status('Operação cancelada. Nenhum dado foi alterado.');return;}
+    if(action!=='confirmar'){
+     pendingAction=action;status(action==='limpar'?'Limpar todos os cadastros, lançamentos e anexos da demonstração? Usuários de teste e rastro técnico serão preservados.':'Limpar os testes atuais e recriar os exemplos da demonstração?');
+     const area=dialog.querySelector('[role="status"]');
+     for(const [value,label]of [['confirmar',action==='limpar'?'Confirmar limpeza':'Confirmar recriação'],['cancelar','Cancelar']]){const b=document.createElement('button');b.type='button';b.dataset.demo=value;b.textContent=label;b.style.marginLeft='8px';area.appendChild(b);}return;
+    }
+    action=pendingAction;if(!['limpar','recriar'].includes(action))return;pendingAction=null;
     busy=true;controls(true);
     try{status('Processando somente os dados da demonstração…');const result=await bridge.demoOperar(action);await renderFrame(result.session);status(action==='limpar'?'Testes limpos. Use Recriar exemplos para começar novamente.':'Exemplos recriados. '+(result.resultado?.testes?.length||0)+' verificações no banco aprovadas.');}
     catch(err){status(err.message);}finally{busy=false;controls(false);}
