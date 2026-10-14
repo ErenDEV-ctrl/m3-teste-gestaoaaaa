@@ -1,4 +1,5 @@
 -- LAB ONLY. Old browser sessions cannot restore data after reset.
+do $laboratorio$ begin if not exists(select 1 from auth.users where id='b2000000-0000-4000-8000-000000000001'::uuid and email='m3-hml-1@example.invalid') then raise exception 'Script exclusivo do laboratorio M3; execucao recusada' using errcode='22023';end if;end;$laboratorio$;
 create table m3_demo.estado(id boolean primary key default true check(id),geracao uuid not null default gen_random_uuid());
 insert into m3_demo.estado(id) values(true);
 alter table m3_demo.estado enable row level security;

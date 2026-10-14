@@ -1,4 +1,5 @@
 -- LAB ONLY: huovujsybpvfttsjylvs. Never deploy this migration to production.
+do $laboratorio$ begin if not exists(select 1 from auth.users where id='b2000000-0000-4000-8000-000000000001'::uuid and email='m3-hml-1@example.invalid') then raise exception 'Script exclusivo do laboratorio M3; execucao recusada' using errcode='22023';end if;end;$laboratorio$;
 create schema m3_demo; revoke all on schema m3_demo from public,anon,authenticated;
 create table m3_demo.eventos(id bigint generated always as identity primary key,usuario_id uuid not null,acao text not null,resultado jsonb not null,ocorrido_em timestamptz not null default now());
 alter table m3_demo.eventos enable row level security; revoke all on m3_demo.eventos from public,anon,authenticated;

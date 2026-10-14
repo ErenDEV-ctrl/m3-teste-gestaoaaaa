@@ -1,4 +1,5 @@
 -- LAB ONLY: huovujsybpvfttsjylvs. Retain pre-demo private files as backup.
+do $laboratorio$ begin if not exists(select 1 from auth.users where id='b2000000-0000-4000-8000-000000000001'::uuid and email='m3-hml-1@example.invalid') then raise exception 'Script exclusivo do laboratorio M3; execucao recusada' using errcode='22023';end if;end;$laboratorio$;
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('financeiro-documentos','financeiro-documentos',false,15728640,array['application/pdf','image/png','image/jpeg','image/webp','application/octet-stream']) on conflict(id) do nothing;
 create policy demo_financeiro_select on storage.objects for select to authenticated using(bucket_id='financeiro-documentos' and private.usuario_admin());
 create policy demo_financeiro_insert on storage.objects for insert to authenticated with check(bucket_id='financeiro-documentos' and private.usuario_admin());
