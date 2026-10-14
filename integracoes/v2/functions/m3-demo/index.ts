@@ -33,6 +33,8 @@ Deno.serve(async req=>{
   const {acao}=await req.json();if(!['entrar','limpar','recriar'].includes(acao))throw Error('Ação inválida');
   // Generates a test-only session without sending email or copying real passwords.
   async function mint(){
+   // Restore the fixed laboratory administrator, never a production profile.
+   await json(LAB+'/rest/v1/perfis?id=eq.'+LABADMIN,{method:'PATCH',headers:{...headers(service,service),Prefer:'return=representation'},body:JSON.stringify({papel:'admin',ativo:true,setor:'diretoria',senha_temporaria:false})});
    const generation=await json(LAB+'/rest/v1/rpc/m3_demo_estado',{method:'POST',headers:headers(service,service),body:'{}'});
    const user=await json(LAB+'/auth/v1/admin/users/'+LABADMIN,{headers:headers(service,service)});
    await json(LAB+'/auth/v1/admin/users/'+LABADMIN,{method:'PUT',headers:headers(service,service),body:JSON.stringify({app_metadata:{...(user.app_metadata||{}),demo_generation:generation}})});

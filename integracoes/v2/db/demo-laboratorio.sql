@@ -11,12 +11,13 @@ begin
  truncate table public."financeiro_eventos",public."financeiro_documentos",public."financeiro_parcelas",public."financeiro_contas",public."m3_documentos",public."m3_solicitacao_referencias",public."m3_solicitacao_mensagens",public."m3_chat_mensagens",public."m3_solicitacoes_compra",public."m3_requisicoes_estoque",public."m3_eventos_integrados",public."m3_registros_integrados",public."gdc_lancamentos",public."gdc_itens_centro",public."inv_movimentacoes",public."inv_itens",public."gdc_centros_custo",public."gdc_contratos",public."inv_centros_custo",public."m3_documento_sequencias",public."produtos",public."contratos",public."movimentacoes",public."Controle estoque",public."auditoria",m3_integracao."pareceres",m3_integracao."requisicoes",m3_integracao."solicitacao_numeros",m3_integracao."frota_consumos",m3_integracao."frota_cartoes",m3_integracao."frota_km",m3_integracao."frota_veiculos",m3_integracao."frota_operacoes",m3_integracao."frota_auditoria",m3_integracao."acessos",m3_integracao."responsabilidades",m3_integracao."mapa_centros",m3_integracao."config" restart identity restrict;
  update m3_demo.estado set geracao=gen_random_uuid() where id=true;
  perform set_config('m3_demo.seeding','true',true);
+ update public.perfis p set papel=b.papel,setor=b.setor,nome=b.nome,ativo=b.ativo,senha_temporaria=b.senha_temporaria from m3_backup_demo_20261014.public_perfis b where p.id=b.id;
  if p_acao='recriar' then
  execute $demoseed$insert into public.gdc_contratos(id,numero) values('M3T-C','CONTRATO SINTÉTICO');
 insert into public.gdc_centros_custo(id,nome,contrato_id) values('M3T-A','Projeto de demonstração A','M3T-C'),('M3T-B','Projeto de demonstração B','M3T-C');
 insert into public.inv_centros_custo(id,nome) values('M3T-CENTRAL','Central de demonstração'),('M3T-LOCAL','Local de demonstração');
 insert into public.inv_itens(id,produto,categoria,unidade) values('M3T-I','Roçadeira de demonstração','Equipamentos','un');
-insert into public.gdc_itens_centro(centro_id,item_id,nome,quantidade,cota,saldo) values('M3T-A','M3T-G','Roçadeira de demonstração',4,4,4);
+insert into public.gdc_itens_centro(centro_id,item_id,nome,quantidade,cota,saldo,preco_licitado) values('M3T-A','M3T-G','Roçadeira de demonstração',4,4,4,100);
 insert into m3_integracao.acessos values('b2000000-0000-4000-8000-000000000002','M3T-A');
 insert into m3_integracao.responsabilidades values('b2000000-0000-4000-8000-000000000005','patrimonio',true),('b2000000-0000-4000-8000-000000000005','frotas',true);
 insert into m3_integracao.mapa_centros values('M3T-A','M3T-LOCAL');
@@ -201,6 +202,7 @@ update public.m3_solicitacoes_compra set payload=payload||jsonb_build_object('id
 update public.m3_solicitacoes_compra set payload=jsonb_set(payload,'{ordemCompra}',payload->'ordemCompra'||jsonb_build_object('numeroOC',codigo_oc,'dataGeracao',created_at)) where id='M3T-SC';
 update public.financeiro_documentos set storage_path='demo/documento-ficticio.pdf',mime='application/pdf' where sc_codigo=(select codigo_sc from public.m3_solicitacoes_compra where id='M3T-SC');
 insert into public.financeiro_eventos(sc_codigo,tipo,detalhe,evento_ref) select codigo_sc,'DEMONSTRAÇÃO','Pagamento fictício de R$ 500,00, sem transferência bancária','DEMO-PAGAMENTO' from public.m3_solicitacoes_compra where id='M3T-SC';
+update public.m3_solicitacoes_compra sc set payload=payload||jsonb_build_object('financeiro',jsonb_build_object('criado',true,'valor',500,'status','finalizado','fornecedor','Fornecedor de demonstração','formaPagamento','PIX','parcelas',(select jsonb_agg(jsonb_build_object('id','FINP-'||p.id,'supabaseId',p.id,'numero',p.numero,'total',1,'valor',p.valor,'vencimento',p.vencimento,'status','pago','dataPagamento',p.data_pagamento)) from public.financeiro_parcelas p where p.sc_codigo=sc.codigo_sc),'documentos',(select jsonb_agg(jsonb_build_object('id',d.id,'tipo',d.tipo,'nome',d.nome,'mime',d.mime,'storagePath',d.storage_path,'parcelaNumero',1,'data',d.created_at)) from public.financeiro_documentos d where d.sc_codigo=sc.codigo_sc),'historico',jsonb_build_array(jsonb_build_object('tipo','DEMONSTRAÇÃO','detalhe','Pagamento fictício de R$ 500,00, sem transferência bancária','data',now(),'eventoRef','DEMO-PAGAMENTO')))) where id='M3T-SC';
 do $examples$ declare n integer;sid text;doc uuid;c jsonb;oc jsonb;p jsonb;a uuid;l uuid;begin
 for n in 1..4 loop
  sid:='DEMO-SC-'||n;
