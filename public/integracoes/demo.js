@@ -35,7 +35,7 @@
     }
     action=pendingAction;if(!['limpar','recriar'].includes(action))return;pendingAction=null;
     busy=true;controls(true);
-    try{status('Processando somente os dados da demonstração…');const result=await bridge.demoOperar(action);await renderFrame(result.session);status(action==='limpar'?'Testes limpos. Use Recriar exemplos para começar novamente.':'Exemplos recriados. '+(result.resultado?.testes?.length||0)+' verificações no banco aprovadas.');}
+    try{status('Processando somente os dados da demonstração…');const result=await bridge.demoOperar(action);for(const key of ['gdc_state_hml','ERP_SUPRIMIENTOS_DATA_HML','m3_app_data_hml'])localStorage.removeItem(key);await renderFrame(result.session);status(action==='limpar'?'Testes limpos. Use Recriar exemplos para começar novamente.':'Exemplos recriados. '+(result.resultado?.testes?.length||0)+' verificações no banco aprovadas.');}
     catch(err){status(err.message);}finally{busy=false;controls(false);}
    });
    await renderFrame(d.session);status('Você pode testar as abas e limpar os exemplos quando terminar.');

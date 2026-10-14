@@ -9,6 +9,8 @@ begin
  if p_acao not in ('limpar','recriar') or p_acao is null then raise exception 'Ação de demonstração inválida';end if;
  perform pg_advisory_xact_lock(20261014,714);
  truncate table public."financeiro_eventos",public."financeiro_documentos",public."financeiro_parcelas",public."financeiro_contas",public."m3_documentos",public."m3_solicitacao_referencias",public."m3_solicitacao_mensagens",public."m3_chat_mensagens",public."m3_solicitacoes_compra",public."m3_requisicoes_estoque",public."m3_eventos_integrados",public."m3_registros_integrados",public."gdc_lancamentos",public."gdc_itens_centro",public."inv_movimentacoes",public."inv_itens",public."gdc_centros_custo",public."gdc_contratos",public."inv_centros_custo",public."m3_documento_sequencias",public."produtos",public."contratos",public."movimentacoes",public."Controle estoque",public."auditoria",m3_integracao."pareceres",m3_integracao."requisicoes",m3_integracao."solicitacao_numeros",m3_integracao."frota_consumos",m3_integracao."frota_cartoes",m3_integracao."frota_km",m3_integracao."frota_veiculos",m3_integracao."frota_operacoes",m3_integracao."frota_auditoria",m3_integracao."acessos",m3_integracao."responsabilidades",m3_integracao."mapa_centros",m3_integracao."config" restart identity restrict;
+ update m3_demo.estado set geracao=gen_random_uuid() where id=true;
+ perform set_config('m3_demo.seeding','true',true);
  if p_acao='recriar' then
  execute $demoseed$insert into public.gdc_contratos(id,numero) values('M3T-C','CONTRATO SINTÉTICO');
 insert into public.gdc_centros_custo(id,nome,contrato_id) values('M3T-A','Projeto de demonstração A','M3T-C'),('M3T-B','Projeto de demonstração B','M3T-C');
@@ -231,6 +233,7 @@ $demoseed$;
  select jsonb_build_object('testes',(select jsonb_agg(to_jsonb(c)) from pg_temp.checks c),'registros',(select count(*) from public.m3_registros_integrados),'movimentos',(select count(*) from public.inv_movimentacoes),'consumos',(select count(*) from m3_integracao.frota_consumos)) into result;
  drop table pg_temp.checks,pg_temp.contexto;
  else insert into m3_integracao.config(id,ativo) values(true,false);result:=jsonb_build_object('registros',0,'movimentos',0,'consumos',0);end if;
+ perform set_config('m3_demo.seeding','false',true);
  perform set_config('request.jwt.claim.sub',uid::text,true);
  insert into m3_demo.eventos(usuario_id,acao,resultado) values(uid,p_acao,result);
  insert into public.m3_validacoes_tecnicas(execucao,ambiente,versao,modulo,cenario,resultado,escopo,evidencia) values('demonstracao-'||gen_random_uuid(),'laboratorio','demonstracao-20261014','Demonstração',p_acao,'aprovado','Operação no laboratório isolado; não movimenta dados reais',result::text);

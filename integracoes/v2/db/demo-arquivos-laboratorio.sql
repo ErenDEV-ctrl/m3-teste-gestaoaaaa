@@ -1,4 +1,8 @@
 -- LAB ONLY: huovujsybpvfttsjylvs. Retain pre-demo private files as backup.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) values('financeiro-documentos','financeiro-documentos',false,15728640,array['application/pdf','image/png','image/jpeg','image/webp','application/octet-stream']) on conflict(id) do nothing;
+create policy demo_financeiro_select on storage.objects for select to authenticated using(bucket_id='financeiro-documentos' and private.usuario_admin());
+create policy demo_financeiro_insert on storage.objects for insert to authenticated with check(bucket_id='financeiro-documentos' and private.usuario_admin());
+create policy demo_financeiro_delete on storage.objects for delete to authenticated using(bucket_id='financeiro-documentos' and private.usuario_admin());
 create table m3_demo.arquivos_anteriores as select bucket_id,name from storage.objects;
 alter table m3_demo.arquivos_anteriores enable row level security;
 revoke all on m3_demo.arquivos_anteriores from public,anon,authenticated;

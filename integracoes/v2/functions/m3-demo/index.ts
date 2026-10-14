@@ -32,8 +32,14 @@ Deno.serve(async req=>{
   if(!await allowed(PROD,PUB,token)&&!await allowed(LAB,service,token))return new Response(JSON.stringify({error:'Entre com um administrador ativo do M3.'}),{status:403,headers:cors});
   const {acao}=await req.json();if(!['entrar','limpar','recriar'].includes(acao))throw Error('Ação inválida');
   // Generates a test-only session without sending email or copying real passwords.
-  const link=await json(LAB+'/auth/v1/admin/generate_link',{method:'POST',headers:headers(service,service),body:JSON.stringify({type:'magiclink',email:'m3-hml-1@example.invalid'})});
-  const session=await json(LAB+'/auth/v1/verify',{method:'POST',headers:headers(service,service),body:JSON.stringify({type:'email',token_hash:link.hashed_token})});
+  async function mint(){
+   const generation=await json(LAB+'/rest/v1/rpc/m3_demo_estado',{method:'POST',headers:headers(service,service),body:'{}'});
+   const user=await json(LAB+'/auth/v1/admin/users/'+LABADMIN,{headers:headers(service,service)});
+   await json(LAB+'/auth/v1/admin/users/'+LABADMIN,{method:'PUT',headers:headers(service,service),body:JSON.stringify({app_metadata:{...(user.app_metadata||{}),demo_generation:generation}})});
+   const link=await json(LAB+'/auth/v1/admin/generate_link',{method:'POST',headers:headers(service,service),body:JSON.stringify({type:'magiclink',email:'m3-hml-1@example.invalid'})});
+   return json(LAB+'/auth/v1/verify',{method:'POST',headers:headers(service,service),body:JSON.stringify({type:'email',token_hash:link.hashed_token})});
+  }
+  let session=await mint();
   let resultado=null;
   if(acao==='recriar'){
    const image=new Uint8Array([...atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8/x8AAwMCAO+j9S0AAAAASUVORK5CYII=')].map(c=>c.charCodeAt(0)));
@@ -43,12 +49,17 @@ Deno.serve(async req=>{
    }
   }
   if(acao!=='entrar'){
-   const files=await json(LAB+'/rest/v1/rpc/m3_demo_arquivos',{method:'POST',headers:headers(service,session.access_token),body:'{}'});
    resultado=await json(LAB+'/rest/v1/rpc/m3_demo_controlar',{method:'POST',headers:headers(service,session.access_token),body:JSON.stringify({p_acao:acao})});
+   const files=await json(LAB+'/rest/v1/rpc/m3_demo_arquivos',{method:'POST',headers:headers(service,session.access_token),body:'{}'});
    for(const bucket of ['m3-documentos','financeiro-documentos','m3-solicitacoes']){
     const prefixes=files.filter((f:{bucket_id:string,name:string})=>f.bucket_id===bucket&&(acao==='limpar'||(!/^demo\/(documento-ficticio|cotacao-[1-4])\.pdf$/.test(f.name)&&f.name!=='referencias/DEMO-REQ-AVULSO/'+LABADMIN+'/demo-referencia.png'))).map((f:{name:string})=>f.name);
     if(prefixes.length)await json(LAB+'/storage/v1/object/'+bucket,{method:'DELETE',headers:headers(service,service),body:JSON.stringify({prefixes})});
    }
+   // Revoke refresh sessions of the shared test account. Old access tokens are
+   // blocked by the database generation guard until they expire.
+   const logout=await fetch(LAB+'/auth/v1/logout?scope=global',{method:'POST',headers:headers(service,session.access_token)});
+   if(!logout.ok)throw Error('Não foi possível encerrar as sessões antigas do laboratório');
+   session=await mint();
   }
   return new Response(JSON.stringify({session:{access_token:session.access_token,refresh_token:session.refresh_token},resultado}),{headers:cors});
  }catch(err){console.error('Demo operation failed: '+String(err instanceof Error?err.message:'Unknown').slice(0,300));return new Response(JSON.stringify({error:'Não foi possível concluir a operação de demonstração. Tente novamente; confira o resultado antes de repetir.'}),{status:500,headers:cors});}
