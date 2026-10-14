@@ -4,7 +4,7 @@ const PROD='https://ugbmbvqcvthgboucqtcz.supabase.co';
 const PUB='sb_publishable_72-eMjM86YAh2dj4YqX5hg_ttdTyqkM';
 const LABADMIN='b2000000-0000-4000-8000-000000000001';
 const headers=(key:string,token:string)=>({apikey:key,Authorization:'Bearer '+token,'Content-Type':'application/json'});
-async function json(url:string,init:RequestInit){const r=await fetch(url,init);if(!r.ok)throw Error('Serviço de demonstração indisponível ('+r.status+')');return r.json();}
+async function json(url:string,init:RequestInit){const r=await fetch(url,init);if(!r.ok){let code='';try{const d=await r.json();code=(String(d.code||d.error_code||'')+' '+String(d.message||d.msg||'')).slice(0,220);}catch(_){}throw Error(new URL(url).pathname+' '+r.status+' '+code);}return r.json();}
 async function allowed(base:string,key:string,token:string){
  const r=await fetch(base+'/auth/v1/user',{headers:headers(key,token)});if(!r.ok)return false;const u=await r.json();
  if(base===LAB&&u.id!==LABADMIN)return false;
@@ -36,6 +36,8 @@ Deno.serve(async req=>{
   const session=await json(LAB+'/auth/v1/verify',{method:'POST',headers:headers(service,service),body:JSON.stringify({type:'email',token_hash:link.hashed_token})});
   let resultado=null;
   if(acao==='recriar'){
+   const image=new Uint8Array([...atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8/x8AAwMCAO+j9S0AAAAASUVORK5CYII=')].map(c=>c.charCodeAt(0)));
+   const ref=await fetch(LAB+'/storage/v1/object/m3-solicitacoes/referencias/DEMO-REQ-AVULSO/'+LABADMIN+'/demo-referencia.png',{method:'POST',headers:{...headers(service,service),'Content-Type':'image/png','x-upsert':'true'},body:image});if(!ref.ok)throw Error('Referência de demonstração indisponível');
    for(const [bucket,path] of [['financeiro-documentos','demo/documento-ficticio.pdf'],...[1,2,3,4].map(n=>['m3-documentos','demo/cotacao-'+n+'.pdf'])]){
     const r=await fetch(LAB+'/storage/v1/object/'+bucket+'/'+path,{method:'POST',headers:{...headers(service,service),'Content-Type':'application/pdf','x-upsert':'true'},body:pdf()});if(!r.ok)throw Error('Não foi possível preparar os anexos de demonstração');
    }
@@ -43,12 +45,12 @@ Deno.serve(async req=>{
   if(acao!=='entrar'){
    const files=await json(LAB+'/rest/v1/rpc/m3_demo_arquivos',{method:'POST',headers:headers(service,session.access_token),body:'{}'});
    resultado=await json(LAB+'/rest/v1/rpc/m3_demo_controlar',{method:'POST',headers:headers(service,session.access_token),body:JSON.stringify({p_acao:acao})});
-   if(acao==='limpar')for(const bucket of ['m3-documentos','financeiro-documentos','m3-solicitacoes']){
-    const prefixes=files.filter((f:{bucket_id:string})=>f.bucket_id===bucket).map((f:{name:string})=>f.name);
+   for(const bucket of ['m3-documentos','financeiro-documentos','m3-solicitacoes']){
+    const prefixes=files.filter((f:{bucket_id:string,name:string})=>f.bucket_id===bucket&&(acao==='limpar'||(!/^demo\/(documento-ficticio|cotacao-[1-4])\.pdf$/.test(f.name)&&f.name!=='referencias/DEMO-REQ-AVULSO/'+LABADMIN+'/demo-referencia.png'))).map((f:{name:string})=>f.name);
     if(prefixes.length)await json(LAB+'/storage/v1/object/'+bucket,{method:'DELETE',headers:headers(service,service),body:JSON.stringify({prefixes})});
    }
   }
   return new Response(JSON.stringify({session:{access_token:session.access_token,refresh_token:session.refresh_token},resultado}),{headers:cors});
- }catch(_){return new Response(JSON.stringify({error:'Não foi possível concluir a operação de demonstração. Tente novamente; confira o resultado antes de repetir.'}),{status:500,headers:cors});}
+ }catch(err){console.error('Demo operation failed: '+String(err instanceof Error?err.message:'Unknown').slice(0,300));return new Response(JSON.stringify({error:'Não foi possível concluir a operação de demonstração. Tente novamente; confira o resultado antes de repetir.'}),{status:500,headers:cors});}
 });
 

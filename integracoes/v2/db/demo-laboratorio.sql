@@ -197,7 +197,8 @@ select set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000001'
 update public.m3_requisicoes_estoque set payload=payload||jsonb_build_object('data',now(),'solicitante',jsonb_build_object('id',auth.uid(),'nome','Administrador de demonstração','email','m3-hml-1@example.invalid')) where id='M3T-REQ';
 update public.m3_solicitacoes_compra set payload=payload||jsonb_build_object('id',id,'projetoId',projeto_id,'projetoNome','Projeto de demonstração A','dataCriacao',created_at,'justificativa','DEMONSTRAÇÃO — processo fictício de compra e pagamento','itens','[{"id":"M3T-G","nome":"Roçadeira de demonstração","qtdComprar":4,"unidade":"un"},{"id":"M3T-SERV","nome":"Serviço de demonstração","qtdComprar":1,"unidade":"un"}]'::jsonb) where id='M3T-SC';
 update public.m3_solicitacoes_compra set payload=jsonb_set(payload,'{ordemCompra}',payload->'ordemCompra'||jsonb_build_object('numeroOC',codigo_oc,'dataGeracao',created_at)) where id='M3T-SC';
-update public.financeiro_documentos set storage_path='demo/documento-ficticio.pdf',mime='application/pdf';
+update public.m3_solicitacoes_compra set payload=jsonb_set(payload,'{ordemCompra,itensConsolidados}',(select jsonb_agg(i||jsonb_build_object('totalItem',(i->>'qtd')::numeric*(i->>'precoUnitario')::numeric)) from jsonb_array_elements(payload->'ordemCompra'->'itensConsolidados') i)) where id='M3T-SC';
+update public.financeiro_documentos set storage_path='demo/documento-ficticio.pdf',mime='application/pdf' where sc_codigo=(select codigo_sc from public.m3_solicitacoes_compra where id='M3T-SC');
 insert into public.financeiro_eventos(sc_codigo,tipo,detalhe,evento_ref) select codigo_sc,'DEMONSTRAÇÃO','Pagamento fictício de R$ 500,00, sem transferência bancária','DEMO-PAGAMENTO' from public.m3_solicitacoes_compra where id='M3T-SC';
 do $examples$ declare n integer;sid text;doc uuid;c jsonb;oc jsonb;p jsonb;a uuid;l uuid;begin
 for n in 1..4 loop
@@ -223,12 +224,16 @@ for n in 1..3 loop
 end loop;
 perform public.m3_integracao_operar(gen_random_uuid(),'inventario_abrir','{"projeto_id":"M3T-A","titulo":"DEMONSTRAÇÃO — inventário aberto para conferência"}');
 end;$examples$;
+update public.m3_requisicoes_estoque set status='atendido',payload=payload||jsonb_build_object('status','atendido','dataAtendimento',now()) where exists(select 1 from public.m3_solicitacoes_compra sc where sc.requisicao_origem_id=m3_requisicoes_estoque.id);
+insert into public.m3_requisicoes_estoque(id,projeto_id,solicitante_id,payload) values('DEMO-REQ-AVULSO','M3T-A',auth.uid(),jsonb_build_object('id','DEMO-REQ-AVULSO','projetoId','M3T-A','status','pendente','data',now(),'solicitante',jsonb_build_object('id',auth.uid(),'nome','Administrador de demonstração'),'justificativa','DEMONSTRAÇÃO — filtro especial fora dos itens do contrato, apenas para teste','itens','[{"id":"EXTRA-DEMO-FILTRO","nome":"DEMONSTRAÇÃO — filtro especial","unidade":"un","foraContrato":true,"qtdSolicitada":3}]'::jsonb));
+select public.m3_solicitacao_colaborar('DEMO-REQ-AVULSO','referencia',gen_random_uuid(),'{"path":"referencias/DEMO-REQ-AVULSO/b2000000-0000-4000-8000-000000000001/demo-referencia.png","item_id":"EXTRA-DEMO-FILTRO","nome":"DEMONSTRAÇÃO — referência de teste.png"}');
 $demoseed$;
  select jsonb_build_object('testes',(select jsonb_agg(to_jsonb(c)) from pg_temp.checks c),'registros',(select count(*) from public.m3_registros_integrados),'movimentos',(select count(*) from public.inv_movimentacoes),'consumos',(select count(*) from m3_integracao.frota_consumos)) into result;
  drop table pg_temp.checks,pg_temp.contexto;
- else result:=jsonb_build_object('registros',0,'movimentos',0,'consumos',0);end if;
+ else insert into m3_integracao.config(id,ativo) values(true,false);result:=jsonb_build_object('registros',0,'movimentos',0,'consumos',0);end if;
  perform set_config('request.jwt.claim.sub',uid::text,true);
  insert into m3_demo.eventos(usuario_id,acao,resultado) values(uid,p_acao,result);
+ insert into public.m3_validacoes_tecnicas(execucao,ambiente,versao,modulo,cenario,resultado,escopo,evidencia) values('demonstracao-'||gen_random_uuid(),'laboratorio','demonstracao-20261014','Demonstração',p_acao,'aprovado','Operação no laboratório isolado; não movimenta dados reais',result::text);
  return result;
 end;$function$;
 revoke all on function m3_demo.executar(text) from public,anon,authenticated;
