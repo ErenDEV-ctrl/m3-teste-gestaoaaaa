@@ -246,3 +246,5 @@
 
 (()=>{const s=document.createElement('script');s.src='integracoes/cotacoes.js';document.head.appendChild(s);})();
 (()=>{for(const src of ['integracoes/arquivos-pt.js','integracoes/uniformes-importador.js','integracoes/uniformes.js','integracoes/conferencia-estoque.js']){const s=document.createElement('script');s.src=src;s.async=false;document.head.appendChild(s);}})();
+/* Read-only UI enhancement for the legacy permissions dialog. */
+(()=>{const script=document.createElement('script');script.src='integracoes/permissoes-minimal.js';document.head.appendChild(script);})();
