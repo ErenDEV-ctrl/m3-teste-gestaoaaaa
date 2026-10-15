@@ -53,7 +53,7 @@ Deno.serve(async req=>{
   if(acao!=='entrar'){
    resultado=await json(LAB+'/rest/v1/rpc/m3_demo_controlar',{method:'POST',headers:headers(service,session.access_token),body:JSON.stringify({p_acao:acao})});
    const files=await json(LAB+'/rest/v1/rpc/m3_demo_arquivos',{method:'POST',headers:headers(service,session.access_token),body:'{}'});
-   for(const bucket of ['m3-documentos','financeiro-documentos','m3-solicitacoes']){
+   for(const bucket of ['m3-documentos','financeiro-documentos','m3-solicitacoes','m3-notas-fiscais']){
     const prefixes=files.filter((f:{bucket_id:string,name:string})=>f.bucket_id===bucket&&(acao==='limpar'||(!/^demo\/(documento-ficticio|cotacao-[1-4])\.pdf$/.test(f.name)&&f.name!=='referencias/DEMO-REQ-AVULSO/'+LABADMIN+'/demo-referencia.png'))).map((f:{name:string})=>f.name);
     if(prefixes.length)await json(LAB+'/storage/v1/object/'+bucket,{method:'DELETE',headers:headers(service,service),body:JSON.stringify({prefixes})});
    }
