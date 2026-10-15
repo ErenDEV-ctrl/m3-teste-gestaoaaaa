@@ -129,9 +129,9 @@
     return current==='patrimonio'?'<tr><td><strong>'+esc(r.codigo||'Em conferência')+'</strong></td><td>'+esc(title(r))+'</td><td>'+esc(r.dados.modelo||'Não informado')+'</td><td>'+esc(project(r.projeto_id))+'</td><td>'+assetSelect(r,role('patrimonio'))+'</td><td><details><summary>Informações</summary>'+card(r,actions)+'</details></td></tr>':card(r,actions);
    }).join('')+(current==='patrimonio'?'</tbody></table></div>':'</div>');content.querySelectorAll('[data-asset-status]').forEach(select=>select.onchange=()=>{const a=rows.find(a=>a.id===select.dataset.assetStatus),value=select.value;select.value=assetState(a);openAction('ativo_situacao',a.id,value,a).catch(e=>inform(e.message,true));});
   }else if(current==='emprestimos'){
-   rows=records('emprestimo');content.innerHTML='<p class="evo-sub">Confira o bem, a origem e o destino antes de aceitar, liberar ou registrar a devolução. O empréstimo mantém o projeto de origem do patrimônio.</p><div class="evo-grid">'+rows.map(r=>card(r,(r.status==='proposto'&&role('operacional')?button('Aceitar no destino','emprestimo_aceitar',r.id):'')+(r.status==='aceito'&&role('estoque')?button('Liberar com comprovante','emprestimo_liberar',r.id):'')+(r.status==='liberado'&&role('estoque','patrimonio','frotas')?button('Confirmar devolução','emprestimo_devolver',r.id):''))).join('')+'</div>';
+   rows=records('emprestimo');content.innerHTML=(role('operacional','patrimonio','frotas')?button('+ Novo empréstimo','novo_emprestimo'):'')+'<p class="evo-sub">Confira o bem, a origem e o destino antes de aceitar, liberar ou registrar a devolução. O empréstimo mantém o projeto de origem do patrimônio.</p><div class="evo-grid">'+rows.map(r=>card(r,(r.status==='proposto'&&role('operacional')?button('Aceitar no destino','emprestimo_aceitar',r.id):'')+(r.status==='aceito'&&role('estoque')?button('Liberar com comprovante','emprestimo_liberar',r.id):'')+(r.status==='liberado'&&role('estoque','patrimonio','frotas')?button('Confirmar devolução','emprestimo_devolver',r.id):''))).join('')+'</div>';
   }else if(current==='manutencoes'){
-   rows=records('manutencao');content.innerHTML='<p class="evo-notice">A conclusão da OSM não libera o equipamento. A avaliação de Patrimônio/Frotas é uma etapa separada.</p><div class="evo-grid">'+rows.map(r=>card(r,r.status==='aberta'&&role('patrimonio','frotas')?button('Concluir serviço documentado','manutencao_concluir',r.id):'')).join('')+'</div>';
+   rows=records('manutencao');content.innerHTML=(role('patrimonio','frotas')?button('+ Nova manutenção','nova_manutencao'):'')+'<p class="evo-notice">A conclusão da OSM não libera o equipamento. A avaliação de Patrimônio/Frotas é uma etapa separada.</p><div class="evo-grid">'+rows.map(r=>card(r,r.status==='aberta'&&role('patrimonio','frotas')?button('Concluir serviço documentado','manutencao_concluir',r.id):'')).join('')+'</div>';
   }else if(current==='baixas'){
    rows=records('baixa');content.innerHTML='<div class="evo-grid">'+rows.map(r=>card(r,r.status==='pendente'&&role('patrimonio','frotas','financeiro','diretoria')?button('Registrar parecer','baixa_parecer',r.id):'')).join('')+'</div>';
   }else if(current==='recebimentos'){
@@ -167,7 +167,22 @@
    try{await onSave(params,key);el.close();}catch(e){el.querySelector('#evo-form-message').textContent=e.message+' O rascunho foi mantido.';}finally{save.disabled=false;}
   };
  }
+
+ function startAssetOperation(action){
+  const loan=action==='emprestimo_propor';
+  const allowed=loan?role('operacional','patrimonio','frotas'):role('patrimonio','frotas');
+  if(!allowed)throw Error('Seu perfil não permite iniciar esta operação.');
+  const candidates=records('ativo').filter(a=>(loan?a.status==='disponivel':['disponivel','bloqueado'].includes(a.status))&&!records(loan?'emprestimo':'manutencao').some(r=>r.dados.ativo_id===a.id&&(loan?['proposto','aceito','liberado'].includes(r.status):r.status==='aberta')));
+  if(!candidates.length){inform(loan?'Não há bens disponíveis para novo empréstimo. Confira a validação do cadastro e os empréstimos em andamento.':'Não há bens disponíveis para nova manutenção. Confira os cadastros e as ordens abertas.');return;}
+  dialog(loan?'Novo empréstimo':'Nova manutenção',[field('bem_id','Selecione o patrimônio','select',candidates.map(a=>[a.id,[a.codigo||a.codigo_frota,title(a),project(a.projeto_local_id||a.projeto_id)].filter(Boolean).join(' · ')]))],async p=>{
+   const a=records('ativo').find(a=>a.id===p.bem_id);if(!a)throw Error('Atualize a lista e selecione o bem novamente.');
+   setTimeout(()=>openAction(action,a.id,null,a).catch(e=>inform(e.message,true)),0);
+  });
+  document.getElementById('evo-save').textContent='Continuar';
+ }
+
  async function openAction(action,id,selection,record){
+  if(action==='novo_emprestimo'||action==='nova_manutencao'){startAssetOperation(action==='novo_emprestimo'?'emprestimo_propor':'manutencao_abrir');return;}
   if(action==='abrir_fluxo'){switchTab(id);return;}if(action==='atualizar'){if((current==='conversas'||current.startsWith('conversas-')))await carregarFluxoNuvem({renderizar:false});await load();return;}if(action==='exportar'){const data=current==='validacoes'?ctx.validacoes:lastRows;const csv=[['Código','Tipo','Situação','Projeto','Data'],...data.map(r=>[r.codigo||r.cenario||'',r.tipo||r.modulo||'',r.status||r.resultado||'',r.projeto_id?project(r.projeto_id):'',r.atualizado_em||r.executado_em])].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='m3-'+current+'.csv';a.click();URL.revokeObjectURL(a.href);return;}
   if(action==='painel_atualizar'){month=document.getElementById('evo-periodo').value;await renderSummary();return;}
   if(action==='ativo_homologar'){
@@ -183,7 +198,7 @@
   else if(action==='emprestimo_propor')fields=[field('destino_id','Projeto de destino','select',projects()),field('pagador_id','Projeto pagador das despesas','select',projects()),field('devolucao_prevista','Devolução prevista','date')];
   else if(action==='ativo_medir')fields=[field('km','Quilometragem','number',[],r.dados.km||0),field('horas','Horímetro','number',[],r.dados.horas||0)];
   else if(action==='ativo_valor')fields=[field('valor_centavos','Valor comprovado','money'),field('vida_util_meses','Vida útil em meses','number'),...evidence];
-  else if(action==='manutencao_abrir')fields=[...evidence,field('oficina','Oficina ou responsável'),field('limite_km','Limite por quilometragem','number'),field('limite_horas','Limite por horímetro','number'),field('limite_data','Prazo da manutenção','date')];
+  else if(action==='manutencao_abrir')fields=[field('evidencia','Descrição do problema ou serviço','textarea'),field('oficina','Oficina ou responsável'),field('limite_km','Limite por quilometragem','number'),field('limite_horas','Limite por horímetro','number'),field('limite_data','Prazo da manutenção','date')];
   else if(['baixa_parecer','pendencia_parecer'].includes(action))fields=[field('setor','Setor do parecer','select',[['patrimonio','Patrimônio/Frotas'],['estoque','Estoque'],['financeiro','Financeiro'],['diretoria','Diretoria']].filter(([s])=>(action==='baixa_parecer'?s!=='estoque':s!=='patrimonio')&&role(s,...(s==='patrimonio'?['frotas']:[])))),...evidence];
   else if(action==='entrega_propor')fields=[field('projeto_id','Projeto','select',projects()),field('inventario_item_id','Material físico','select',selectOptions(ctx.itens,'id','produto')),field('contrato_item_id','Item do contrato','select',ctx.itens_contrato.map(i=>[i.item_id,project(i.projeto_id)+' · '+i.nome])),field('quantidade','Quantidade','number'),field('ativos_ids','Unidades patrimoniais (obrigatório para equipamentos)','multiselect',records('ativo').filter(a=>a.status==='disponivel'&&a.dados.local_tipo==='central').map(a=>[a.id,(a.codigo_frota||a.codigo)+' · '+title(a)]))];
   else if(action==='entrega_confirmar')fields=[field('quantidade','Quantidade efetivamente recebida','number'),...(r.dados.ativos_ids?.length?[field('ativos_recebidos','Patrimônios recebidos neste comprovante','multiselect',r.dados.ativos_ids.filter(a=>!r.dados.ativos_confirmados.includes(a)).map(a=>{const bem=ctx.registros.find(r=>r.id===a);return [a,(bem?.codigo_frota||bem?.codigo||a)+' · '+(bem?title(bem):'')];}))]:[]),field('recebedor','Nome de quem recebeu'),...evidence];
@@ -202,7 +217,8 @@
   else if(action==='inventario_conferir'){inventoryDialog(r);return;}
   else if(action==='operacao_ratear'){allocationDialog(r);return;}
   else fields=evidence;
-  dialog(labels[action]||action,fields,async(params,key)=>{if(id)params.id=id;if(action==='ativo_situacao'){params.situacao=selection;params.versao=r.atualizado_em;}if(params.ativo_id==='')delete params.ativo_id;for(const k of ['ativo','global','compartilhada'])if(k in params)params[k]=params[k]==='true';if(action==='ativo_propor')params.documentacao_pendente=true;await execute(action,params,key);},action.startsWith('emprestimo_')?assetSummary(r):'');
+  const maintenanceBlockKey=crypto.randomUUID();
+  dialog(labels[action]||action,fields,async(params,key)=>{if(id)params.id=id;if(action==='ativo_situacao'){params.situacao=selection;params.versao=r.atualizado_em;}if(params.ativo_id==='')delete params.ativo_id;for(const k of ['ativo','global','compartilhada'])if(k in params)params[k]=params[k]==='true';if(action==='ativo_propor')params.documentacao_pendente=true;if(action==='manutencao_abrir'&&(ctx.registros.find(a=>a.id===id)||r).status==='disponivel')await execute('ativo_bloquear',{id,evidencia:params.evidencia},maintenanceBlockKey);await execute(action,params,key);},action.startsWith('emprestimo_')||action==='manutencao_abrir'?assetSummary(r)+(action==='manutencao_abrir'?'<p class="evo-notice">Ao registrar, o bem fica em manutenção. Se a abertura da ordem falhar após o registro da ocorrência, ele permanece bloqueado para segurança; tente novamente para concluir.</p>':''):'');
  }
  function receiveDialog(action,r){
   const lines=r.dados.itens.filter(i=>(action==='servico_validar')===(i.classificacao==='servico'));const fields=[field('recebedor','Recebedor físico ou fiscal do serviço'),field('evidencia','Documento e conferência','textarea'),...lines.map((i,n)=>field('linha_'+n,i.descricao+' — quantidade confirmada agora','number',[],0))];
