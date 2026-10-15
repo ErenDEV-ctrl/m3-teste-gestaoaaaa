@@ -18,3 +18,11 @@ create function public.m3_demo_arquivos() returns jsonb language sql security in
 revoke all on function public.m3_demo_arquivos() from public,anon;
 grant execute on function public.m3_demo_arquivos() to authenticated;
 
+
+CREATE OR REPLACE FUNCTION m3_demo.arquivos()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$begin if auth.uid() is distinct from 'b2000000-0000-4000-8000-000000000001'::uuid or not private.usuario_admin() then raise exception 'Acesso negado' using errcode='42501';end if;return coalesce((select jsonb_agg(jsonb_build_object('bucket_id',o.bucket_id,'name',o.name)) from storage.objects o where o.bucket_id in ('m3-documentos','financeiro-documentos','m3-solicitacoes','m3-notas-fiscais') and not exists(select 1 from m3_demo.arquivos_anteriores a where a.bucket_id=o.bucket_id and a.name=o.name)),'[]');end;$function$
+
