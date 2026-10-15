@@ -71,35 +71,65 @@
   }
   if(people.length>200)errors.push('Importe até 200 colaboradores por pedido.');if(people.some(p=>p.itens.length>20))errors.push('Cada colaborador pode ter até 20 peças.');if(new Set(people.flatMap(p=>p.itens.map(i=>i.inventario_id))).size>100)errors.push('O pedido permite até 100 itens distintos.');return {people,errors};
  }
+ function itemName(item,size){
+  const original=norm(item);let base=text(item).split(/\s*[–—-]\s*marca\b/i)[0].replace(/\s+ou similar\.?$/i,'').replace(/\.+$/,'').trim();
+  if(/^CAMISETA EM MALHA\b/.test(original))base=/MANGA LONGA/.test(original)?'Camisa Manga longa':'Camisa Manga Curta';
+  else if(/^CALCA DE BRIM\b/.test(original))base='Calça';
+  else if(/^PAR DE MEIAS SOCIAL\b/.test(original))base='Meias sociais';
+  else if(/^PAR DE MEIAS\b/.test(original))base='Meias';
+  else if(/^CALCADO SOCIAL EM COURO\b/.test(original))base='Sapato social em couro';
+  else if(/^CALCADO BOTINA DE ELASTICO MONO\b/.test(original))base='Botina de elástico Mono';
+  const s=text(size);return base+(s?' '+(/^(BOTA|BOTINA|SAPATO)\b/.test(norm(base))&&/^\d+$/.test(s)?'N° ':'')+s:'');
+ }
+ function propose(lines,catalog){
+  const mapping={},missing=[],virtual=[...catalog],ambiguous=[];
+  for(const l of [...new Map(lines.map(l=>[l.key,l])).values()]){
+   const nome=itemName(l.item,l.size),names=[norm(nome),norm(l.item+' '+l.size)],matches=catalog.filter(c=>names.includes(norm(c.nome)));
+   if(matches.length===1){mapping[l.key]=matches[0].id;continue;}
+   if(matches.length>1){ambiguous.push(l);continue;}
+   let m=missing.find(c=>norm(c.nome)===norm(nome));
+   if(!m){m={id:'NOVO-'+missing.length,nome,unidade:l.unidade==='PAR'?'PAR':'UN',descricao_origem:l.item,tamanho:l.size};missing.push(m);virtual.push(m);}
+   mapping[l.key]=m.id;
+  }
+  return {mapping,missing,virtual,ambiguous};
+ }
  async function openSmart(opts){
-  const {catalog,dialog,esc,apply}=opts;
-  const d=dialog('Importar planilha de uniformes','<label>Planilha Excel ou CSV<input type="file" accept=".xlsx,.xls,.csv" data-source></label><div data-smart></div>');
-  const area=d.querySelector('[data-smart]'),status=d.querySelector('[data-status]');let configs=[];
-  const fail=errors=>{status.textContent=errors.slice(0,8).join(' ')+(errors.length>8?' Mais '+(errors.length-8)+' pendência(s).':'');};
-  d.querySelector('[data-source]').onchange=async e=>{try{area.replaceChildren();const file=e.target.files[0];if(!file)return;if(file.size>10*1024*1024||! /\.(xlsx|xls|csv)$/i.test(file.name))throw Error('Use Excel ou CSV de até 10 MB.');status.textContent='Analisando abas e cabeçalhos…';const sheets=await readFile(file);if(!sheets?.length)throw Error('Nenhuma aba encontrada.');configs=sheets.map(s=>analyze(s));render();status.textContent='';}catch(e){status.textContent=e.message;}};
+  const {catalog,dialog,esc,apply,register,projetos=[],projeto=''}=opts;
+  const d=dialog('Importar uniformes','<label>Planilha Excel ou CSV<input type="file" accept=".xlsx,.xls,.csv" data-source></label><div data-smart></div>');
+  const area=d.querySelector('[data-smart]'),status=d.querySelector('[data-status]');let configs=[],last;
+  const fail=e=>{status.textContent=Array.isArray(e)?e.slice(0,8).join(' '):e.message||String(e);};
+  d.querySelector('[data-source]').onchange=async e=>{try{last=null;area.replaceChildren();const file=e.target.files[0];if(!file)return;if(file.size>10*1024*1024||! /\.(xlsx|xls|csv)$/i.test(file.name))throw Error('Use Excel ou CSV de até 10 MB.');status.textContent='Preparando colaboradores e peças…';const sheets=await readFile(file);if(!sheets?.length)throw Error('Nenhuma aba encontrada.');configs=sheets.map(s=>analyze(s));render();review();}catch(e){fail(e);}};
   function render(){
-   area.innerHTML='<p>Confira as abas, os tamanhos e a coluna do pedido desejado. Nenhum pedido será enviado nesta etapa.</p><button type="button" class="evo-button" data-wide>Usar formato com um colaborador por linha</button><div data-sheets></div><button type="button" class="evo-button" data-links>Conferir peças e tamanhos</button><div data-links-area></div>';
+   area.innerHTML='<div data-review></div><details class="evo-card" data-settings><summary>Ajustar leitura da planilha</summary><p>Use apenas se alguma informação da prévia estiver incorreta.</p><div data-sheets></div><button type="button" class="evo-button" data-reanalyze>Atualizar prévia</button><button type="button" class="evo-button" data-wide>Formato com peças em colunas</button></details>';
    area.querySelector('[data-wide]').onclick=()=>{d.close();open(opts);};
-   const box=area.querySelector('[data-sheets]');
-   configs.forEach((c,n)=>{const el=document.createElement('details');el.className='evo-card';el.innerHTML='<summary>'+esc(c.sheet)+' · '+(c.enabled?'Incluída':'Não incluída')+'</summary><label><input type="checkbox" data-enabled '+(c.enabled?'checked':'')+'> Incluir esta aba</label><label>Linha do cabeçalho<input data-header type="number" min="1" max="100" value="'+(c.header+1)+'"></label><div data-fields></div>';
-    box.appendChild(el);const fields=el.querySelector('[data-fields]');
-    function controls(){const headers=c.rows[c.header]||[],sel=(key,label)=>'<label>'+label+'<select data-col="'+key+'"><option value="-1">Selecione</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(c[key]===i?'selected':'')+'>'+esc(String.fromCharCode(65+i)+' · '+(h||'Sem título'))+'</option>').join('')+'</select></label>';
-     fields.innerHTML='<div class="evo-form-grid">'+sel('nome','Nome do colaborador')+sel('item','Descrição da peça')+sel('size','Tamanho / numeração')+sel('quantidade','Quantidade do pedido')+sel('matricula','Matrícula (opcional)')+'</div><label><input data-fill type="checkbox"> Repetir nome nas linhas seguintes quando estiver vazio</label><p class="evo-sub">'+(c.recognized?'Estrutura reconhecida. Confira especialmente a data da quantidade selecionada.':'Selecione as colunas para reconhecer esta estrutura.')+'</p>';
+   const box=area.querySelector('[data-sheets]');configs.forEach(c=>{const el=document.createElement('details');el.className='evo-card';el.innerHTML='<summary>'+esc(c.sheet)+' · '+(c.enabled?'Incluída':'Não incluída')+'</summary><label style="display:flex;gap:8px;align-items:center"><input style="width:auto" type="checkbox" data-enabled '+(c.enabled?'checked':'')+'>Incluir esta aba</label><label>Linha do cabeçalho<input data-header type="number" min="1" max="100" value="'+(c.header+1)+'"></label><div data-fields></div>';box.appendChild(el);
+    function controls(){const headers=c.rows[c.header]||[],sel=(key,label)=>'<label>'+label+'<select data-col="'+key+'"><option value="-1">Selecione</option>'+headers.map((h,i)=>'<option value="'+i+'" '+(c[key]===i?'selected':'')+'>'+esc(String.fromCharCode(65+i)+' · '+(h||(key==='nome'&&c.nome===i?'Nome do colaborador':'Sem título')))+'</option>').join('')+'</select></label>';
+     const fields=el.querySelector('[data-fields]');fields.innerHTML='<div class="evo-form-grid">'+sel('nome','Nome do colaborador')+sel('item','Descrição da peça')+sel('size','Tamanho / numeração')+sel('quantidade','Quantidade solicitada')+sel('matricula','Matrícula (opcional)')+'</div><label style="display:flex;gap:8px;align-items:center"><input style="width:auto" data-fill type="checkbox" '+(c.fillNames?'checked':'')+'>Repetir nome nas linhas seguintes quando vazio</label>';
      fields.querySelectorAll('[data-col]').forEach(s=>s.onchange=()=>{c[s.dataset.col]=Number(s.value);invalidate();});fields.querySelector('[data-fill]').onchange=e=>{c.fillNames=e.target.checked;invalidate();};
     }
-    controls();el.querySelector('[data-enabled]').onchange=e=>{c.enabled=e.target.checked;el.querySelector('summary').textContent=c.sheet+' · '+(c.enabled?'Incluída':'Não incluída');invalidate();};el.querySelector('[data-header]').onchange=e=>{const h=Number(e.target.value)-1;if(!Number.isInteger(h)||h<0||h>99){fail(['Informe cabeçalho de 1 a 100.']);return;}const enabled=c.enabled,a=analyze({...sheetsFor(c),rows:c.rows},h);Object.assign(c,a,{enabled});controls();invalidate();};
-   });
-   area.querySelector('[data-links]').onclick=links;
+    controls();el.querySelector('[data-enabled]').onchange=e=>{c.enabled=e.target.checked;el.querySelector('summary').textContent=c.sheet+' · '+(c.enabled?'Incluída':'Não incluída');invalidate();};el.querySelector('[data-header]').onchange=e=>{const h=Number(e.target.value)-1;if(!Number.isInteger(h)||h<0||h>99){fail(['Informe cabeçalho de 1 a 100.']);return;}const enabled=c.enabled,a=analyze({name:c.sheet,rows:c.rows},h);Object.assign(c,a,{enabled});controls();invalidate();};
+   });area.querySelector('[data-reanalyze]').onclick=review;
   }
-  function sheetsFor(c){return {name:c.sheet};}
-  function invalidate(){area.querySelector('[data-links-area]')?.replaceChildren();status.textContent='';}
-  function links(){const parsed=readLines(configs);if(parsed.errors.length){fail(parsed.errors);return;}status.textContent='';const unique=[...new Map(parsed.lines.map(l=>[l.key,l])).values()],box=area.querySelector('[data-links-area]');box.innerHTML='<h3>Relacionar peças ao inventário</h3><p>'+parsed.lines.length+' linhas de peças · '+new Set(parsed.lines.map(l=>norm(l.nome)+'|'+norm(l.matricula))).size+' colaboradores. '+parsed.ignored.length+' linha(s) ignorada(s).</p><div style="max-height:360px;overflow:auto" data-relations></div><button type="button" class="evo-button" data-preview>Ver prévia por colaborador</button><div data-preview-area></div>';
-   const rel=box.querySelector('[data-relations]');unique.forEach((l,n)=>{const label=document.createElement('label');label.innerHTML=esc(l.item)+' · '+esc(l.size||'Sem tamanho informado')+'<select data-relation="'+n+'"><option value="">Selecione o item e o tamanho exatos</option>'+catalog.map(i=>'<option value="'+esc(i.id)+'">'+esc(i.nome)+'</option>').join('')+'</select>';rel.appendChild(label);const s=label.querySelector('select'),matches=catalog.filter(i=>norm(i.nome)===norm(l.item+' '+l.size));if(matches.length===1)s.value=matches[0].id;s.onchange=()=>box.querySelector('[data-preview-area]').replaceChildren();});
-   box.querySelector('[data-preview]').onclick=()=>{const mapping=Object.fromEntries(unique.map((l,n)=>[l.key,box.querySelector('[data-relation="'+n+'"]').value])),result=convertLines(parsed.lines,mapping,catalog);if(result.errors.length){fail(result.errors);return;}status.textContent='';const review=box.querySelector('[data-preview-area]'),totals=new Map();result.people.forEach(p=>p.itens.forEach(i=>totals.set(i.inventario_id,(totals.get(i.inventario_id)||0)+i.quantidade)));
-    review.innerHTML='<h3>Prévia — '+result.people.length+' colaboradores</h3><p>A relação atual do formulário será substituída. Projeto, semestre e observações serão mantidos.</p><div style="max-height:320px;overflow:auto">'+result.people.map(p=>'<details class="evo-row"><summary>'+esc(p.nome)+' · '+esc(p.funcao)+'</summary>'+p.itens.map(i=>'<p>'+esc(catalog.find(c=>c.id===i.inventario_id).nome)+' · Quantidade: '+i.quantidade+'</p>').join('')+'</details>').join('')+'</div><details><summary>Relatório quantitativo por peça e tamanho</summary>'+[...totals].map(([id,q])=>'<p>'+esc(catalog.find(c=>c.id===id).nome)+' · '+q+'</p>').join('')+'</details><button type="button" class="evo-button" data-load>Carregar no pedido</button>';
-    review.querySelector('[data-load]').onclick=()=>{apply(result.people);d.close();};
-   };
+  function invalidate(){last=null;area.querySelector('[data-review]').innerHTML='<p>Leitura alterada. Clique em Atualizar prévia para conferir os dados.</p>';status.textContent='';}
+  function review(){
+   const parsed=readLines(configs),box=area.querySelector('[data-review]');status.textContent='';if(parsed.errors.length){box.innerHTML='<h3>Confira a leitura</h3><p>Abra os ajustes abaixo para corrigir as informações não reconhecidas.</p>';area.querySelector('[data-settings]').open=true;fail(parsed.errors);return;}
+   const proposal=propose(parsed.lines,catalog),people=[...new Map(parsed.lines.map(l=>[norm(l.nome)+'|'+norm(l.matricula),{nome:l.nome,matricula:l.matricula,funcao:l.sheet,itens:[]}])).values()];
+   for(const l of parsed.lines){people.find(p=>norm(p.nome)===norm(l.nome)&&norm(p.matricula)===norm(l.matricula)).itens.push(l);}
+   const units=parsed.lines.reduce((n,l)=>n+l.q,0);last={parsed,proposal};
+   box.innerHTML='<h3>Prévia pronta · '+people.length+' colaboradores</h3><p>'+parsed.lines.length+' linhas de peças · '+units+' quantidades solicitadas. Confira os dados e confirme para carregar o pedido.</p><p class="evo-sub">'+configs.filter(c=>c.enabled).map(c=>esc(c.sheet)).join(' · ')+'</p>'+(proposal.missing.length?'<p>'+proposal.missing.length+' peça(s)/tamanho(s) ainda não cadastrados serão incluídos no inventário com saldo zero na confirmação.</p>':'<p>Todas as peças já estão vinculadas ao inventário.</p>')+'<div style="max-height:300px;overflow:auto" data-people>'+people.map(p=>'<details class="evo-row"><summary>'+esc(p.nome)+' · '+p.itens.length+' peças</summary><p class="evo-sub">'+esc(p.funcao)+'</p><table class="evo-table"><thead><tr><th>Peça</th><th>Tamanho</th><th>Quantidade</th></tr></thead><tbody>'+p.itens.map(l=>'<tr><td>'+esc(l.item)+'</td><td>'+esc(l.size||'Não informado')+'</td><td>'+l.q+'</td></tr>').join('')+'</tbody></table></details>').join('')+'</div><details><summary>Relatório quantitativo por peça e tamanho</summary><div data-total></div></details><details data-links><summary>Conferir vínculos com o inventário'+(proposal.ambiguous.length?' · '+proposal.ambiguous.length+' pendência(s)':'')+'</summary><div data-relations></div></details>'+ (proposal.missing.length?'<label>Projeto do pedido<select data-project><option value="">Selecione o projeto</option>'+projetos.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===projeto?'selected':'')+'>'+esc(p.nome)+'</option>').join('')+'</select></label>':'')+'<p><button type="button" class="evo-button" data-confirm>Confirmar importação'+(proposal.missing.length?' e cadastrar peças ausentes':'')+'</button></p>';
+   const total=new Map();parsed.lines.forEach(l=>{const t=total.get(l.key)||{l,q:0};t.q+=l.q;total.set(l.key,t);});box.querySelector('[data-total]').innerHTML='<table class="evo-table"><thead><tr><th>Peça</th><th>Tamanho</th><th>Quantidade</th></tr></thead><tbody>'+[...total.values()].map(({l,q})=>'<tr><td>'+esc(itemName(l.item,''))+'</td><td>'+esc(l.size||'Não informado')+'</td><td>'+q+'</td></tr>').join('')+'</tbody></table>';
+   const unique=[...new Map(parsed.lines.map(l=>[l.key,l])).values()],rel=box.querySelector('[data-relations]');unique.forEach((l,n)=>{const label=document.createElement('label');label.innerHTML=esc(l.item)+' · '+esc(l.size||'Sem tamanho')+'<select data-relation="'+n+'"><option value="">Selecione a correspondência</option>'+proposal.virtual.map(i=>'<option value="'+esc(i.id)+'">'+esc(i.nome)+(i.id.startsWith('NOVO-')?' · Novo cadastro':'')+'</option>').join('')+'</select>';rel.appendChild(label);label.querySelector('select').value=proposal.mapping[l.key]||'';label.querySelector('select').onchange=e=>{proposal.mapping[l.key]=e.target.value;};});
+   if(proposal.ambiguous.length)box.querySelector('[data-links]').open=true;
+   let busy=false,key=crypto.randomUUID();box.querySelector('[data-confirm]').onclick=async()=>{if(busy||!last)return;try{
+    const result=convertLines(parsed.lines,proposal.mapping,proposal.virtual);if(result.errors.length){fail(result.errors);box.querySelector('[data-links]').open=true;return;}
+    busy=true;box.querySelector('[data-confirm]').disabled=true;const missing=proposal.missing.filter(m=>Object.values(proposal.mapping).includes(m.id));
+    if(missing.length){const project=box.querySelector('[data-project]').value;if(!project)throw Error('Selecione o projeto do pedido.');if(!register)throw Error('Cadastro automático indisponível. Atualize a página.');status.textContent='Cadastrando as peças ausentes, com saldo zero…';const response=await register(missing,project,key);
+     missing.forEach(m=>{const found=response.itens.find(i=>norm(i.nome)===norm(m.nome)&&norm(i.unidade)===norm(m.unidade));if(!found)throw Error('Cadastro incompleto; tente confirmar novamente.');Object.keys(proposal.mapping).forEach(k=>{if(proposal.mapping[k]===m.id)proposal.mapping[k]=found.id;});if(!catalog.some(i=>i.id===found.id))catalog.push(found);});
+    }
+    const ready=convertLines(parsed.lines,proposal.mapping,catalog);if(ready.errors.length)throw Error(ready.errors.slice(0,4).join(' '));apply(ready.people);d.close();
+   }catch(e){fail(e);}finally{busy=false;box.querySelector('[data-confirm]').disabled=false;}};
   }
  }
- globalThis.M3UniformImport={convert,analyze,readLines,convertLines,open:openSmart};
+
+ globalThis.M3UniformImport={convert,analyze,readLines,convertLines,propose,itemName,open:openSmart};
 })();
