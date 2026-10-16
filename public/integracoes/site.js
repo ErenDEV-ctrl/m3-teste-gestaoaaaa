@@ -267,3 +267,6 @@
 
 /* Item selection for explicit project loads; preserves the existing import safeguards. */
 (()=>{const s=document.createElement("script");s.src="integracoes/cargas-selecao.js";document.head.appendChild(s);})();
+
+/* Safe project item removal and restoration. */
+(()=>{const s=document.createElement("script");s.src="integracoes/contrato-itens-remover.js";document.head.appendChild(s);})();
