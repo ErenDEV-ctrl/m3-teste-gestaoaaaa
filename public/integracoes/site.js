@@ -171,13 +171,26 @@
   const loan=action==='emprestimo_propor';
   const allowed=loan?role('operacional','patrimonio','frotas'):role('patrimonio','frotas');
   if(!allowed)throw Error('Seu perfil não permite iniciar esta operação.');
-  const candidates=records('ativo').filter(a=>(loan?a.status==='disponivel':['disponivel','bloqueado'].includes(a.status))&&!records(loan?'emprestimo':'manutencao').some(r=>r.dados.ativo_id===a.id&&(loan?['proposto','aceito','liberado'].includes(r.status):r.status==='aberta')));
+  const eligible=a=>(loan?a.status==='disponivel':['disponivel','bloqueado'].includes(a.status))&&!records(loan?'emprestimo':'manutencao').some(r=>r.dados.ativo_id===a.id&&(loan?['proposto','aceito','liberado'].includes(r.status):r.status==='aberta'));
+  const candidates=records('ativo').filter(eligible);
   if(!candidates.length){inform(loan?'Não há bens disponíveis para novo empréstimo. Confira a validação do cadastro e os empréstimos em andamento.':'Não há bens disponíveis para nova manutenção. Confira os cadastros e as ordens abertas.');return;}
-  dialog(loan?'Novo empréstimo':'Nova manutenção',[field('bem_id','Selecione o patrimônio','select',candidates.map(a=>[a.id,[a.codigo||a.codigo_frota,title(a),project(a.projeto_local_id||a.projeto_id)].filter(Boolean).join(' · ')]))],async p=>{
-   const a=records('ativo').find(a=>a.id===p.bem_id);if(!a)throw Error('Atualize a lista e selecione o bem novamente.');
+  const location=a=>a.projeto_id||a.projeto_local_id||'@central';
+  const locationLabel=id=>id==='@central'?'Almoxarifado Central':project(id);
+  const groups=[...new Set(candidates.map(location))].map(id=>[id,locationLabel(id)]).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR'));
+  dialog(loan?'Novo empréstimo':'Nova manutenção',[field('projeto_selecao','Projeto de origem do bem','select',groups),field('bem_id','Bem do projeto selecionado','select',[])],async p=>{
+   const a=records('ativo').find(a=>a.id===p.bem_id);
+   if(!a||!eligible(a)||location(a)!==p.projeto_selecao)throw Error('A disponibilidade ou o projeto do bem mudou. Atualize a lista e selecione novamente.');
    setTimeout(()=>openAction(action,a.id,null,a).catch(e=>inform(e.message,true)),0);
   });
-  document.getElementById('evo-save').textContent='Continuar';
+  const form=document.getElementById('evo-form'),projectSelect=form.elements.projeto_selecao,assetSelect=form.elements.bem_id,save=document.getElementById('evo-save');
+  save.textContent='Continuar';save.disabled=true;assetSelect.disabled=true;assetSelect.innerHTML='<option value="">Selecione primeiro o projeto</option>';
+  const summary=document.createElement('div');summary.className='evo-selection-summary';form.querySelector('.evo-form-grid').after(summary);
+  projectSelect.onchange=()=>{
+   const selected=candidates.filter(a=>location(a)===projectSelect.value).sort((a,b)=>title(a).localeCompare(title(b),'pt-BR'));
+   assetSelect.innerHTML='<option value="">'+(projectSelect.value?'Selecione o bem':'Selecione primeiro o projeto')+'</option>'+selected.map(a=>'<option value="'+esc(a.id)+'">'+esc([a.codigo,a.codigo_frota,title(a),a.dados.placa,a.dados.serie?'Série: '+a.dados.serie:''].filter(Boolean).join(' · '))+'</option>').join('');
+   assetSelect.disabled=!projectSelect.value;assetSelect.value='';save.disabled=true;summary.replaceChildren();
+  };
+  assetSelect.onchange=()=>{const a=candidates.find(a=>a.id===assetSelect.value&&location(a)===projectSelect.value);save.disabled=!a;summary.innerHTML=a?assetSummary(a):'';};
  }
 
  async function openAction(action,id,selection,record){
