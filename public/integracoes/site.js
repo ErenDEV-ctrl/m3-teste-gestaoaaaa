@@ -278,3 +278,6 @@
 /* Stable, readable request numbers across departments. */
 (()=>{const s=document.createElement("script");s.src="integracoes/codigos-solicitacoes.js";document.head.appendChild(s);})();
 
+
+/* Brazilian Portuguese dates and calendars in the main interface and embedded modules. */
+(()=>{const s=document.createElement("script");s.src="integracoes/locale-br.js";document.head.appendChild(s);})();
