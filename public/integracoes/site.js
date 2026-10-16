@@ -281,3 +281,6 @@
 
 /* Brazilian Portuguese dates and calendars in the main interface and embedded modules. */
 (()=>{const s=document.createElement("script");s.src="integracoes/locale-br.js";document.head.appendChild(s);})();
+
+/* Independent purchase orders by winning supplier. */
+(()=>{const s=document.createElement("script");s.src="integracoes/ordens-fornecedor.js";document.head.appendChild(s);})();

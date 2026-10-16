@@ -1,0 +1,23 @@
+begin;
+select set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000001',true);
+do $$declare o uuid;k uuid:=gen_random_uuid();p jsonb;begin
+ select id into o from m3_integracao.ordens_fornecedor where sc_id='DEMO-MULTI-OC-20261016' and fornecedor='DEMONSTRAÇÃO — Fornecedor B';
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000003',true);
+ begin perform public.m3_integracao_operar(k,'oc_aprovar',jsonb_build_object('oc_id',o,'motivo','Tentativa do estoque'));raise exception 'Estoque aprovou OC';exception when check_violation or insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000002',true);
+ begin perform public.m3_integracao_operar(k,'oc_pagar',jsonb_build_object('oc_id',o));raise exception 'Operacional pagou OC';exception when check_violation or insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000004',true);
+ begin perform public.m3_integracao_operar(k,'oc_receber',jsonb_build_object('oc_id',o,'modalidade','material'));raise exception 'Financeiro recebeu material';exception when check_violation or insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000001',true);
+ insert into public.permissoes_modulo(usuario_id,modulo,visualizar,inserir,editar,excluir) values('b2000000-0000-4000-8000-000000000006','diretoria_pendentes',true,true,false,false) on conflict(usuario_id,modulo) do update set editar=false;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000006',true);
+ begin perform public.m3_integracao_operar(k,'oc_aprovar',jsonb_build_object('oc_id',o,'motivo','Diretoria sem editar'));raise exception 'Diretoria sem ação aprovou';exception when check_violation or insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000001',true);
+ begin update public.m3_registros_integrados set dados=dados||'{"pago":1}' where referencia like 'OC-FORNECEDOR:%';raise exception 'Editou financeiro por fora';exception when check_violation then null;end;
+end;$$;
+set local role authenticated;
+do $$begin begin perform count(*) from m3_integracao.ordens_fornecedor;raise exception 'Cliente leu tabela privada';exception when insufficient_privilege then null;end;end;$$;
+select set_config('request.jwt.claim.sub','',true);
+do $$begin begin perform public.m3_integracao_operar(gen_random_uuid(),'oc_listar','{}');raise exception 'Anônimo leu OCs';exception when insufficient_privilege or check_violation then null;end;end;$$;
+rollback;
+select 'Setor, ação individual, escrita financeira fora do fluxo, tabela privada e sessão anônima: OK' resultado;

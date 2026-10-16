@@ -1,0 +1,21 @@
+begin;
+select set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000001',true);
+do $$declare a uuid;b uuid;d uuid;h text;path text;r jsonb;begin
+ select id into a from m3_integracao.ordens_fornecedor where sc_id='DEMO-MULTI-OC-20261016' and fornecedor='DEMONSTRAÇÃO — Fornecedor A';
+ select id into b from m3_integracao.ordens_fornecedor where sc_id='DEMO-MULTI-OC-20261016' and fornecedor='DEMONSTRAÇÃO — Fornecedor B';
+ perform public.m3_integracao_operar(gen_random_uuid(),'oc_reenviar',jsonb_build_object('oc_id',b,'motivo','Reenvio fictício em transação de teste'));
+ perform public.m3_integracao_operar(gen_random_uuid(),'oc_aprovar',jsonb_build_object('oc_id',b,'motivo','Aprovação fictícia em transação de teste'));
+ select id,hash into d,h from m3_integracao.oc_documentos where oc_id=a and tipo='pagamento' limit 1;
+ begin perform public.m3_integracao_operar(gen_random_uuid(),'oc_pagar',jsonb_build_object('oc_id',b,'valor_centavos',1,'data_pagamento',current_date,'documento_id',d));raise exception 'Aceitou documento de outra OC';exception when check_violation then null;end;
+ path:=b||'/pagamento/'||auth.uid()||'/'||h||'.pdf';
+ insert into storage.objects(bucket_id,name,metadata) values('m3-ordens-compra',path,'{"mimetype":"application/pdf","size":100}');
+ begin perform public.m3_integracao_operar(gen_random_uuid(),'oc_documento',jsonb_build_object('oc_id',b,'tipo','pagamento','nome','Comprovante fictício duplicado.pdf','path',path,'hash',h,'ext','pdf'));raise exception 'Aceitou comprovante já vinculado a outra OC';exception when check_violation or unique_violation then null;end;
+ begin delete from public.m3_documentos where id=(select (itens->0->>'documento_proposta_id')::uuid from m3_integracao.ordens_fornecedor where id=a);raise exception 'Excluiu proposta vinculada';exception when check_violation then null;end;
+ update m3_integracao.ordens_fornecedor set projeto_id='M3T-B' where id=b;
+ perform set_config('request.jwt.claim.sub','b2000000-0000-4000-8000-000000000002',true);
+ if m3_integracao.oc_ler('M3T-B') then raise exception 'Leu projeto sem acesso';end if;
+ r:=public.m3_integracao_operar(gen_random_uuid(),'oc_listar','{}');
+ if exists(select 1 from jsonb_array_elements(r->'ordens')x where x->>'id'=b::text) then raise exception 'Listou OC de projeto sem acesso';end if;
+end;$$;
+rollback;
+select 'Reenvio de recusada, comprovante de outra OC, hash já usado, preservação de proposta e isolamento por projeto: OK' resultado;
