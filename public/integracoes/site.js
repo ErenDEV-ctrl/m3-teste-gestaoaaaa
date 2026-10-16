@@ -270,3 +270,6 @@
 
 /* Safe project item removal and restoration. */
 (()=>{const s=document.createElement("script");s.src="integracoes/contrato-itens-remover.js";document.head.appendChild(s);})();
+
+/* Material request: project details, delivery date and material selection. */
+(()=>{const s=document.createElement("script");s.src="integracoes/solicitacao-etapas.js";document.head.appendChild(s);})();
