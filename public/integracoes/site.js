@@ -273,3 +273,8 @@
 
 /* Material request: project details, delivery date and material selection. */
 (()=>{const s=document.createElement("script");s.src="integracoes/solicitacao-etapas.js";document.head.appendChild(s);})();
+
+
+/* Stable, readable request numbers across departments. */
+(()=>{const s=document.createElement("script");s.src="integracoes/codigos-solicitacoes.js";document.head.appendChild(s);})();
+
