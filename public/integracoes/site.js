@@ -3,13 +3,13 @@
  'use strict';
  const tabs={geral:'Visão integrada',patrimonio:'Patrimônios',frotas:'Frotas',emprestimos:'Empréstimos',manutencoes:'Manutenções',baixas:'Baixas',recebimentos:'Recebimento de NF',entregas:'Distribuição e trânsito',inventarios:'Inventários',conciliacao:'Conciliação',custos:'Custos e rateios',receitas:'Receitas e orçamento',painel:'Painel Executivo',acessos:'Acessos e configuração'};
  tabs.conferencia='Conferência de estoque';tabs.inventarios='Divergência patrimonial';tabs.entregas='Entregas aos projetos';tabs.conversas='Bate-papo';tabs.uniformes='Solicitação de uniforme';
- let ctx=null,current='geral',loading=false,month=new Date().toISOString().slice(0,7),pending=null,lastRows=[];
+ let ctx=null,current='geral',loading=false,month=new Date().toISOString().slice(0,7),pending=null,lastRows=[],mostrarExcluidosPatrimonio=false;
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=v=>v===null||v===undefined?'Não informado':(Number(v)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
  const date=v=>v?new Date(v).toLocaleString('pt-BR'):'—';
  const project=id=>ctx?.projetos?.find(p=>p.id===id)?.nome||id||'Central';
  const role=(...roles)=>!!ctx&&ctx.perfil.papel!=='consulta'&&(ctx.perfil.admin||roles.includes(ctx.perfil.setor)||(ctx.setores||[]).some(s=>roles.includes(s)));
- const records=(...types)=>(ctx?.registros||[]).filter(r=>types.includes(r.tipo));
+ const records=(...types)=>(ctx?.registros||[]).filter(r=>types.includes(r.tipo)&&(r.tipo!=='ativo'||r.status!=='excluido'));
  const title=r=>r.tipo==='nf'?'NF '+r.dados.numero+' · '+r.dados.fornecedor:r.dados.descricao||r.dados.titulo||r.codigo||r.referencia||tabs[r.tipo]||r.tipo;
  const status=r=>r.status.replaceAll('_',' ');
  const button=(label,action,id='')=>`<button type="button" class="evo-button" data-evo-action="${esc(action)}" data-evo-id="${esc(id)}">${esc(label)}</button>`;
@@ -103,9 +103,9 @@
  }
  function table(headers,rows){return `<div class="evo-table-wrap"><table class="evo-table"><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
  
- const assetState=a=>a.status==='disponivel'?'em_uso':a.status==='bloqueado'?'em_manutencao':a.status==='baixado'?'baixa':a.status==='em_baixa'?'em_baixa':'conferencia';
- const assetLabel=a=>({em_uso:'Em uso',em_manutencao:'Em manutenção',baixa:'Baixa',em_baixa:'Baixa em aprovação',conferencia:'Em conferência'})[assetState(a)];
- const assetSelect=(a,allowed)=>'<select data-asset-status="'+a.id+'" aria-label="Situação de '+esc(a.codigo||title(a))+'" '+(!allowed||!['disponivel','bloqueado'].includes(a.status)?'disabled':'')+'>'+[['conferencia','Em conferência'],['em_uso','Em uso'],['em_manutencao','Em manutenção'],['em_baixa','Baixa em aprovação'],['baixa','Baixa']].filter(([value])=>value===assetState(a)||['em_uso','em_manutencao','baixa'].includes(value)).map(([value,label])=>'<option value="'+value+'" '+(value===assetState(a)?'selected':'')+'>'+label+'</option>').join('')+'</select>';
+ const assetState=a=>a.status==='excluido'?'excluido':a.status==='disponivel'?'em_uso':a.status==='bloqueado'?'em_manutencao':a.status==='baixado'?'baixa':a.status==='em_baixa'?'em_baixa':'conferencia';
+ const assetLabel=a=>({em_uso:'Em uso',em_manutencao:'Em manutenção',baixa:'Baixa',em_baixa:'Baixa em aprovação',conferencia:'Em conferência',excluido:'Excluído'})[assetState(a)];
+ const assetSelect=(a,allowed)=>'<select data-asset-status="'+a.id+'" aria-label="Situação de '+esc(a.codigo||title(a))+'" '+(!allowed||!['disponivel','bloqueado'].includes(a.status)?'disabled':'')+'>'+[['excluido','Excluído'],['conferencia','Em conferência'],['em_uso','Em uso'],['em_manutencao','Em manutenção'],['em_baixa','Baixa em aprovação'],['baixa','Baixa']].filter(([value])=>value===assetState(a)||['em_uso','em_manutencao','baixa'].includes(value)).map(([value,label])=>'<option value="'+value+'" '+(value===assetState(a)?'selected':'')+'>'+label+'</option>').join('')+'</select>';
  window.M3AssetStatus={state:assetState,label:assetLabel};
 
  function render(){
@@ -118,17 +118,17 @@
   if((current==='conversas'||current.startsWith('conversas-'))){lastRows=(appData.requisicoesEstoque||[]).map(r=>({codigo:r.id,tipo:'solicitacao',status:r.status,projeto_id:r.projetoId,atualizado_em:r.data}));const box=document.getElementById('evo-content');box.innerHTML='<p class="evo-sub">Histórico compartilhado entre Operacional, Estoque, Compras e Financeiro.</p><div class="evo-grid">'+(appData.requisicoesEstoque||[]).slice().reverse().map(r=>'<article class="evo-card"><h3>'+esc(r.id)+'</h3><p>'+esc(project(r.projetoId))+' · '+esc(r.status)+'</p><p>'+esc((r.itens||[]).map(i=>i.nome).join(', '))+'</p><button type="button" class="evo-button" data-conversa-id="'+esc(r.id)+'">Conversa e referências</button></article>').join('')+'</div>';box.querySelectorAll('[data-conversa-id]').forEach(b=>b.onclick=()=>m3AbrirConversa(b.dataset.conversaId));return;}
   lastRows=[];const content=document.getElementById('evo-content');let rows=[];let toolbar='';
   if(['patrimonio','frotas','geral'].includes(current)){
-   rows=records('ativo').filter(r=>current==='patrimonio'?r.dados.tipo_bem!=='veiculo':current==='frotas'?r.dados.tipo_bem==='veiculo':true);
-   if(role('operacional','patrimonio','frotas'))toolbar=button('+ Novo cadastro','ativo_propor');
+   rows=(current==='patrimonio'?(ctx.registros||[]).filter(r=>r.tipo==='ativo'&&((r.status==='excluido')===mostrarExcluidosPatrimonio)):records('ativo')).filter(r=>current==='patrimonio'?r.dados.tipo_bem!=='veiculo':current==='frotas'?r.dados.tipo_bem==='veiculo':true);
+   if(role('operacional','patrimonio','frotas'))toolbar=button('+ Novo cadastro','ativo_propor');if(current==='patrimonio')toolbar+=button(mostrarExcluidosPatrimonio?'Voltar aos patrimônios':'Excluídos','patrimonio_excluidos');
    if(current==='geral'){const caminhos=[['1 · Solicitar material','solicitacao'],['2 · Conferência de estoque','integracao-conferencia'],['3 · Cotações e compras','compras-andamento'],['4 · Aprovar OC','compras-diretoria'],['5 · Receber NF','integracao-recebimentos'],['6 · Financeiro','financeiro-contas']];toolbar+='<div class="evo-notice"><b>Seguir o fluxo</b><p>Avance conforme sua responsabilidade. Cada operação mantém autorização e histórico.</p><div class="evo-actions">'+caminhos.filter(([,tab])=>roleCanAccess(tab)).map(([label,tab])=>button(label,'abrir_fluxo',tab)).join('')+'</div></div>';}if(current==='geral')toolbar+=`<div class="evo-grid">${[['Bens únicos',rows.length],['Bloqueados',rows.filter(r=>r.status==='bloqueado').length],['Empréstimos ativos',records('emprestimo').filter(r=>r.status==='liberado').length],['Pendências abertas',records('pendencia').filter(r=>r.status==='aberta').length]].map(([name,value])=>`<div class="evo-card"><p>${name}</p><strong>${value}</strong></div>`).join('')}</div>`;
    content.innerHTML=toolbar+(current==='patrimonio'?'<div class="evo-table-wrap"><table class="evo-table"><thead><tr><th>Código patrimonial</th><th>Nome</th><th>Modelo</th><th>Projeto</th><th>Situação</th><th>Detalhes</th></tr></thead><tbody>':'<div class="evo-grid">')+rows.map(r=>{
     let actions='';if(r.status==='proposto'&&role('patrimonio','frotas'))actions+=button('Validar cadastro do bem','ativo_homologar',r.id);
     if(r.status==='disponivel'){if(role('operacional','patrimonio','frotas'))actions+=button('Solicitar empréstimo','emprestimo_propor',r.id);if(role('operacional','estoque','patrimonio','frotas'))actions+=button('Informar defeito','ativo_bloquear',r.id);}
     if(r.status==='bloqueado'&&role('patrimonio','frotas'))actions+=button('Abrir OSM','manutencao_abrir',r.id)+button('Avaliar e liberar','ativo_liberar',r.id);
     if(['disponivel','bloqueado'].includes(r.status)&&role('patrimonio','frotas'))actions+=button('Solicitar baixa','baixa_solicitar',r.id);
-    if(r.status!=='baixado'&&role('operacional','patrimonio','frotas'))actions+=button('Registrar km/horas','ativo_medir',r.id);
+    if(!['baixado','excluido'].includes(r.status)&&role('operacional','patrimonio','frotas'))actions+=button('Registrar km/horas','ativo_medir',r.id);
     if(role('financeiro'))actions+=button('Validar valor e vida útil','ativo_valor',r.id);
-    return current==='patrimonio'?'<tr><td><strong>'+esc(r.codigo||'Em conferência')+'</strong></td><td>'+esc(title(r))+'</td><td>'+esc(r.dados.modelo||'Não informado')+'</td><td>'+esc(project(r.projeto_id))+'</td><td>'+assetSelect(r,role('patrimonio'))+'</td><td><details><summary>Informações</summary>'+card(r,actions)+'</details></td></tr>':card(r,actions);
+    return current==='patrimonio'?'<tr><td><strong>'+esc(r.codigo||'Em conferência')+'</strong></td><td>'+esc(title(r))+'</td><td>'+esc(r.dados.modelo||'Não informado')+'</td><td>'+esc(project(r.projeto_id))+'</td><td>'+assetSelect(r,role('patrimonio'))+'</td><td>'+((ctx.perfil.admin||privatePatDelete())?button(r.status==='excluido'?'Restaurar patrimônio':'Excluir patrimônio',r.status==='excluido'?'patrimonio_restaurar':'patrimonio_excluir',r.id):'')+'<details><summary>Informações</summary>'+card(r,r.status==='excluido'?'':actions)+'</details></td></tr>':card(r,actions);
    }).join('')+(current==='patrimonio'?'</tbody></table></div>':'</div>');content.querySelectorAll('[data-asset-status]').forEach(select=>select.onchange=()=>{const a=rows.find(a=>a.id===select.dataset.assetStatus),value=select.value;select.value=assetState(a);openAction('ativo_situacao',a.id,value,a).catch(e=>inform(e.message,true));});
   }else if(current==='emprestimos'){
    rows=records('emprestimo');content.innerHTML=(role('operacional','patrimonio','frotas')?button('+ Novo empréstimo','novo_emprestimo'):'')+'<p class="evo-sub">Confira o bem, a origem e o destino antes de aceitar, liberar ou registrar a devolução. O empréstimo mantém o projeto de origem do patrimônio.</p><div class="evo-grid">'+rows.map(r=>card(r,(r.status==='proposto'&&role('operacional')?button('Aceitar no destino','emprestimo_aceitar',r.id):'')+(r.status==='aceito'&&role('estoque')?button('Liberar com comprovante','emprestimo_liberar',r.id):'')+(r.status==='liberado'&&role('estoque','patrimonio','frotas')?button('Confirmar devolução','emprestimo_devolver',r.id):''))).join('')+'</div>';
@@ -193,7 +193,10 @@
   assetSelect.onchange=()=>{const a=candidates.find(a=>a.id===assetSelect.value&&location(a)===projectSelect.value);save.disabled=!a;summary.innerHTML=a?assetSummary(a):'';};
  }
 
+ const privatePatDelete=()=>role('patrimonio')&&!!currentModulePermissions.patrimonio?.excluir;
  async function openAction(action,id,selection,record){
+  if(action==='patrimonio_excluidos'){mostrarExcluidosPatrimonio=!mostrarExcluidosPatrimonio;render();return;}
+  if(action==='patrimonio_excluir'||action==='patrimonio_restaurar'){const r=ctx.registros.find(r=>r.id===id);if(r&&window.M3ExcluirCadastros)M3ExcluirCadastros.ativo(r,load,action==='patrimonio_restaurar');return;}
   if(action==='novo_emprestimo'||action==='nova_manutencao'){startAssetOperation(action==='novo_emprestimo'?'emprestimo_propor':'manutencao_abrir');return;}
   if(action==='abrir_fluxo'){switchTab(id);return;}if(action==='atualizar'){if((current==='conversas'||current.startsWith('conversas-')))await carregarFluxoNuvem({renderizar:false});await load();return;}if(action==='exportar'){const data=lastRows;const csv=[['Código','Tipo','Situação','Projeto','Data'],...data.map(r=>[r.codigo||r.cenario||'',r.tipo||r.modulo||'',r.status||r.resultado||'',r.projeto_id?project(r.projeto_id):'',r.atualizado_em||r.executado_em])].map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='m3-'+current+'.csv';a.click();URL.revokeObjectURL(a.href);return;}
   if(action==='painel_atualizar'){month=document.getElementById('evo-periodo').value;await renderSummary();return;}
@@ -284,3 +287,5 @@
 
 /* Independent purchase orders by winning supplier. */
 (()=>{const s=document.createElement("script");s.src="integracoes/ordens-fornecedor.js";document.head.appendChild(s);})();
+
+(()=>{const s=document.createElement('script');s.src='integracoes/cadastros-exclusao.js';document.head.append(s);})();
