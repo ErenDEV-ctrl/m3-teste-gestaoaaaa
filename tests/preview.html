@@ -1,0 +1,44 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>M3 · Demonstração dos pedidos</title><style>
+*{box-sizing:border-box}body{margin:0;background:#020617;color:#e2e8f0;font:14px Arial,sans-serif;display:flex}aside{width:235px;padding:20px;border-right:1px solid #334155;min-height:100vh}main{flex:1;min-width:0}.hidden{display:none!important}button{color:inherit;background:transparent;cursor:pointer}h2,h3,p{margin:0 0 8px}.nav-btn{border:0;width:100%;padding:14px;text-align:left}.top{padding:18px 20px;background:#0f172a;border-bottom:1px solid #334155}.demo{color:#fbbf24;font-size:12px}select{background:#0f172a;color:white;padding:6px;border-radius:6px}label{display:block}
+@media(max-width:640px){aside{display:none}body{display:block}.top{line-height:1.8}}textarea{font-family:inherit}</style></head><body><aside><h2>M3 Gestão</h2><p style="color:#94a3b8">Gestão de projetos</p><div id="nav-group-operacional"></div></aside><main><div class="top"><span class="demo">Demonstração com dados fictícios · </span><select id="demo-role"><option value="coordenador">Coordenador</option><option value="operacional">Gestor</option><option value="admin">Administrador</option></select></div><div id="m3Main"></div></main><script>
+if(!crypto.randomUUID)crypto.randomUUID=()=> 'aaaaaaaa-aaaa-4aaa-8aaa-'+String(Math.floor(Math.random()*1e12)).padStart(12,'0');
+var ROLE_ACCESS={operacional:['solicitacao']},ROLE_LABEL={operacional:'Operacional'},TAB_PERMISSION_KEY={};
+var currentRole='coordenador',currentPermission='operador',currentIsAdmin=false,currentModulePermissions={},
+ currentUserIdentity={id:'c1'},siteAuthenticated=true,currentTabId='pedidos-materiais';
+function permissaoModuloSite(){return {visualizar:true,inserir:true,editar:false,excluir:false};}
+function roleCanAccess(id){return currentIsAdmin||ROLE_ACCESS[currentRole]?.includes(id)&&permissaoModuloSite(id).visualizar;}
+function applyRoleAccess(){}
+function switchTab(id){currentTabId=id;document.getElementById('view-'+id)?.classList.remove('hidden');}
+function logoutSiteM3(){siteAuthenticated=false;}
+function showToast(message){window.lastToast=message;}
+async function carregarFluxoNuvem(){window.stockRefreshes=(window.stockRefreshes||0)+1;}
+window.engine={pedidos:[],eventos:[],calls:[],stock:[],fail:false};
+var fixtureProjects=[{id:'P1',nome:'Projeto São Paulo · Unidade Centro',itens:[
+{id:'I1',nome:'Cimento CP II · saco 50 kg',unidade:'SC',saldo:30,cota:100},
+{id:'I2',nome:'Tubo PVC 100 mm',unidade:'UN',saldo:20,cota:60},
+{id:'I3',nome:'Luva de proteção',unidade:'PAR',saldo:40,cota:80}]}];
+var fixtureUsers=[{id:'c1',nome:'Ana · Coordenação',setor:'coordenador',papel:'operador'},{id:'g1',nome:'Carlos · Gestão',setor:'operacional',papel:'operador'}];
+var bindings=[{usuario_id:'c1',projeto_id:'P1',funcao:'coordenador'},{usuario_id:'g1',projeto_id:'P1',funcao:'gestor'}];
+function m3BridgeAtual(){return {
+ async pedidosListar(){return structuredClone({projetos:fixtureProjects.map(p=>({...p,pode_solicitar:currentRole==='coordenador',pode_aprovar:currentRole==='operacional'||currentIsAdmin})),pedidos:engine.pedidos,eventos:engine.eventos,
+  permissoes:{inserir:true,editar:true},usuarios:fixtureUsers,vinculos:bindings});},
+ async pedidosOperar(id,acao,input){
+ engine.calls.push({id,acao,input:structuredClone(input)});if(engine.fail)throw new Error('Falha de rede simulada. Tente novamente.');
+ if(acao==='vincular')return {};
+ let p=engine.pedidos.find(p=>p.id===id);
+ if(acao==='enviar'){
+  if(!p){p={id,projeto_id:input.projeto_id,coordenador_id:'c1',coordenador_nome:'Ana · Coordenação',criado_em:new Date().toISOString(),versao:0};engine.pedidos.unshift(p);}
+  p.payload={justificativa:input.justificativa,itens:input.itens.map(i=>({...fixtureProjects[0].itens.find(x=>x.id===i.id),...i}))};
+  p.status='aguardando_gestor';p.versao++;
+ }else if(acao==='devolver'){p.status='devolvida';p.versao++;}
+ else if(acao==='aprovar'){p.status='aprovada';p.requisicao_id='REQ-COORD-'+id;engine.stock.push(p.requisicao_id);p.versao++;}
+ engine.eventos.push({pedido_id:id,usuario_nome:currentRole==='coordenador'?'Ana':'Carlos',acao,motivo:input.motivo||'',ocorrido_em:new Date().toISOString()});
+ return structuredClone(p);
+ }
+};}
+async function selectTestRole(role){
+ currentRole=role==='admin'?'operacional':role;currentIsAdmin=role==='admin';currentPermission=currentIsAdmin?'admin':'operador';currentUserIdentity={id:role==='coordenador'?'c1':'g1'};siteAuthenticated=true;
+ applyRoleAccess();switchTab('pedidos-materiais');
+}
+document.getElementById('demo-role').onchange=e=>selectTestRole(e.target.value);
+</script><script src="../public/integracoes/pedidos-coordenacao.js"></script><script>switchTab('pedidos-materiais');</script></body></html>
