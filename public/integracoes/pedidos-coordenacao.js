@@ -13,11 +13,13 @@
   return {visualizar:true,inserir:currentPermission==='operador',editar:currentPermission==='operador',excluir:false};
  };
  const group=document.createElement('div');group.id='nav-group-coordenacao';group.className='space-y-1';
- group.innerHTML='<p class="px-4 pt-4 pb-2 text-xs font-semibold text-slate-500 uppercase">Pedidos dos projetos</p><button type="button" id="nav-'+tab+'" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 rounded-lg"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Pedidos de materiais</button>';
- $('nav-group-operacional').before(group);
+ group.innerHTML='<p class="px-4 pt-4 pb-2 text-xs font-semibold text-slate-500 uppercase">Aprovações</p><button type="button" id="nav-'+tab+'" class="nav-btn w-full flex items-center gap-3 px-4 py-3 text-sm text-slate-300 rounded-lg"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Pedidos de materiais para aprovação</button>';
+ $('nav-group-operacional').after(group);
+ const requestLabel=$('nav-solicitacao')?.querySelector('span');
+ if(requestLabel)requestLabel.textContent='Solicitação de materiais';
  $('nav-'+tab).onclick=()=>switchTab(tab);
  const view=document.createElement('section');view.id='view-'+tab;view.className='tab-view hidden';
- view.innerHTML='<div class="m3-coord-heading"><div><h2>Pedidos de materiais</h2><p>Coordenador solicita, gestor analisa e o estoque recebe os pedidos aprovados.</p></div><button type="button" data-refresh>Atualizar</button></div><p data-error role="status" aria-live="polite"></p><div data-content>Carregando pedidos…</div>';
+ view.innerHTML='<div class="m3-coord-heading"><div><h2>Pedidos de materiais para aprovação</h2><p>Coordenador solicita, gestor analisa e o estoque recebe os pedidos aprovados.</p></div><button type="button" data-refresh>Atualizar</button></div><p data-error role="status" aria-live="polite"></p><div data-content>Carregando pedidos…</div>';
  $('m3Main').append(view);
  const style=document.createElement('style');style.textContent=`
  #view-pedidos-materiais{padding:20px;max-width:1250px;margin:auto}
