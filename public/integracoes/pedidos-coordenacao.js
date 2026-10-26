@@ -39,10 +39,11 @@
  #view-pedidos-materiais details{margin-top:12px;font-size:13px}#view-pedidos-materiais summary{cursor:pointer}
  #view-pedidos-materiais .badge{font-size:12px;padding:6px 10px;border-radius:20px;background:#1e293b;color:#bae6fd}
  #view-pedidos-materiais .preserve{white-space:pre-wrap;overflow-wrap:anywhere}
+ #view-pedidos-materiais .catalog-filters{display:grid;grid-template-columns:2fr 1fr;gap:12px}#view-pedidos-materiais [hidden]{display:none!important}#view-pedidos-materiais .projection-warning{color:#fbbf24;font-weight:600}
  #view-pedidos-materiais .extra{display:grid;grid-template-columns:minmax(150px,1fr) 110px 90px auto;gap:8px;align-items:end;margin-top:10px}
  html[data-theme=light] #view-pedidos-materiais .card,html[data-theme=light] #view-pedidos-materiais th{background:white;color:#0f172a;border-color:#cbd5e1}
  html[data-theme=light] #view-pedidos-materiais input,html[data-theme=light] #view-pedidos-materiais select,html[data-theme=light] #view-pedidos-materiais textarea{background:white;color:#0f172a}
- @media(max-width:640px){#view-pedidos-materiais{padding:12px}#view-pedidos-materiais .card{padding:14px}#view-pedidos-materiais .extra{grid-template-columns:1fr 1fr}#view-pedidos-materiais table{min-width:450px}}
+ @media(max-width:640px){#view-pedidos-materiais .catalog-filters{grid-template-columns:1fr}#view-pedidos-materiais{padding:12px}#view-pedidos-materiais .card{padding:14px}#view-pedidos-materiais .extra{grid-template-columns:1fr 1fr}#view-pedidos-materiais table{min-width:450px}}
  `;document.head.append(style);
  const baseApply=applyRoleAccess;
  applyRoleAccess=function(){baseApply();group.classList.toggle('hidden',!roleCanAccess(tab));};
@@ -73,7 +74,7 @@
   for(const input of form.querySelectorAll('[data-material]')){
    const n=Number(input.value);if(!input.value||n===0)continue;
    if(!Number.isFinite(n)||n<.001||n>1000000)throw new Error('Informe quantidades entre 0,001 e 1.000.000.');
-   itens.push({id:input.dataset.material,qtdSolicitada:n});
+   itens.push({id:input.dataset.material,...(input.dataset.inventario?{inventarioId:input.dataset.inventario}:{}),qtdSolicitada:n});
   }
   for(const row of form.querySelectorAll('[data-extra]')){
    const nome=row.querySelector('[name=extraNome]').value.trim(),unidade=row.querySelector('[name=extraUnidade]').value.trim(),qtdSolicitada=Number(row.querySelector('[name=extraQtd]').value);
@@ -108,11 +109,26 @@
   form.elements.projeto.disabled=!!editing;
   const materials=()=>{
    const project=projects.find(p=>p.id===form.elements.projeto.value);
-   form.querySelector('[data-materials]').innerHTML='<div class="table-wrap" role="region" aria-label="Materiais do contrato" tabindex="0"><table><thead><tr><th>Material</th><th>Unidade</th><th>Saldo contratual</th><th>Quantidade</th></tr></thead><tbody>'+project.itens.map(i=>'<tr><td>'+esc(i.nome)+'</td><td>'+esc(i.unidade||'UN')+'</td><td>'+esc(i.saldo??0)+'</td><td><input type="number" min="0" max="1000000" step="0.001" data-material="'+esc(i.id)+'" aria-label="Quantidade de '+esc(i.nome)+'"></td></tr>').join('')+'</tbody></table></div>';
+   const catalog=Array.isArray(project.catalogo)?project.catalogo:[];
+   const matched=new Set(catalog.filter(i=>!i.foraContrato).map(i=>String(i.id)));
+   const rows=[...catalog,...project.itens.filter(i=>!matched.has(String(i.id))).map(i=>({...i,categoria:'Não cadastrada',vinculoContrato:'contrato',saldoContratual:i.saldo,cotaContratual:i.cota}))];
+   const categories=[...new Set(rows.map(i=>i.categoria||'Sem categoria'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+   form.querySelector('[data-materials]').innerHTML='<div class="catalog-filters"><label>Pesquisar material<input type="search" name="catalogSearch" placeholder="Nome, categoria ou unidade"></label><label>Categoria<select name="catalogCategory"><option value="">Todas as categorias</option>'+categories.map(c=>'<option value="'+esc(c)+'">'+esc(c)+'</option>').join('')+'</select></label></div><p data-catalog-count></p><div class="table-wrap" role="region" aria-label="Catálogo de materiais" tabindex="0"><table><thead><tr><th>Material</th><th>Categoria</th><th>Unidade</th><th>Contrato do projeto</th><th>Saldo contratual</th><th>Quantidade</th></tr></thead><tbody>'+rows.map(i=>'<tr data-catalog-row data-search="'+esc([i.nome,i.categoria,i.unidade].join(' '))+'" data-category="'+esc(i.categoria||'Sem categoria')+'"><td>'+esc(i.nome)+'</td><td>'+esc(i.categoria||'Sem categoria')+'</td><td>'+esc(i.unidade||'UN')+'</td><td>'+esc(i.vinculoContrato==='contrato'?'Dentro do contrato':i.vinculoContrato==='ambiguo'?'Correspondência ambígua · conferir':'Fora do contrato')+'</td><td>'+esc(i.vinculoContrato==='contrato'?i.saldoContratual??0:'—')+'</td><td><input type="number" min="0" max="1000000" step="0.001" data-material="'+esc(i.id)+'"'+(i.inventarioId?' data-inventario="'+esc(i.inventarioId)+'"':'')+' aria-label="Quantidade de '+esc(i.nome)+'"></td></tr>').join('')+'</tbody></table></div><p data-empty-catalog hidden>Nenhum material corresponde ao filtro.</p>';
+   const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   const filter=()=>{
+    const query=normalize(form.elements.catalogSearch.value),category=form.elements.catalogCategory.value;let visible=0;
+    form.querySelectorAll('[data-catalog-row]').forEach(row=>{
+     const show=(!query||normalize(row.dataset.search).includes(query))&&(!category||row.dataset.category===category);
+     row.hidden=!show;if(show)visible++;
+    });
+    form.querySelector('[data-catalog-count]').textContent=visible+' de '+rows.length+' materiais · '+catalog.length+' do Inventário geral. As quantidades selecionadas são mantidas ao filtrar.';
+    form.querySelector('[data-empty-catalog]').hidden=visible!==0;
+   };
+   form.elements.catalogSearch.oninput=filter;form.elements.catalogCategory.onchange=filter;filter();
   };materials();form.elements.projeto.onchange=()=>{materials();draftId=null;draftInput=null;};
   if(state)for(const it of state.itens||[]){
    if(it.foraContrato)addExtra(form,it);
-   else{const input=Array.from(form.querySelectorAll('[data-material]')).find(e=>e.dataset.material===it.id);if(input)input.value=it.qtdSolicitada;}
+   else{const input=Array.from(form.querySelectorAll('[data-material]')).find(e=>it.inventarioId?e.dataset.inventario===it.inventarioId:!e.dataset.inventario&&e.dataset.material===it.id);if(input)input.value=it.qtdSolicitada;}
   }
   form.querySelector('[data-add]').onclick=()=>addExtra(form);
   form.querySelector('[data-cancel]')?.addEventListener('click',()=>{editing=null;draftId=null;draftInput=null;render();});
@@ -144,14 +160,14 @@
   const project=data.projetos.find(x=>x.id===p.projeto_id);
   const el=document.createElement('article');el.className='card';
   const events=data.eventos.filter(e=>e.pedido_id===p.id);
-  el.innerHTML='<div class="m3-coord-heading"><div><h3>'+esc(project?.nome||p.projeto_id)+'</h3><p>'+esc(p.coordenador_nome)+' · '+esc(new Date(p.criado_em).toLocaleString('pt-BR'))+'</p><p>Pedido '+esc(p.id.slice(0,8))+'</p></div><span class="badge">'+esc(statuses[p.status]||p.status)+'</span></div><p class="preserve">'+esc(p.payload.justificativa)+'</p><div class="table-wrap"><table><thead><tr><th>Material</th><th>Unidade</th><th>Quantidade</th></tr></thead><tbody>'+p.payload.itens.map(i=>'<tr><td>'+esc(i.nome)+(i.foraContrato?' <small>(fora do contrato)</small>':'')+'</td><td>'+esc(i.unidade)+'</td><td>'+esc(i.qtdSolicitada)+(i.ultrapassouCota?' <small>Acima do saldo contratual</small>':'')+'</td></tr>').join('')+'</tbody></table></div>'+(p.requisicao_id?'<p>Requisição do estoque: '+esc(p.requisicao_id)+'</p>':'')+'<details><summary>Histórico do pedido</summary>'+events.map(e=>'<p class="preserve">'+esc(e.usuario_nome)+' · '+esc(e.acao)+' · '+esc(new Date(e.ocorrido_em).toLocaleString('pt-BR'))+(e.motivo?' — '+esc(e.motivo):'')+'</p>').join('')+'</details>';
+  el.innerHTML='<div class="m3-coord-heading"><div><h3>'+esc(project?.nome||p.projeto_id)+'</h3><p>'+esc(p.coordenador_nome)+' · '+esc(new Date(p.criado_em).toLocaleString('pt-BR'))+'</p><p>Pedido '+esc(p.id.slice(0,8))+'</p></div><span class="badge">'+esc(statuses[p.status]||p.status)+'</span></div><p class="preserve">'+esc(p.payload.justificativa)+'</p><div class="table-wrap"><table><thead><tr><th>Material</th><th>Categoria</th><th>Unidade</th><th>Quantidade pedida</th><th>Vínculo</th><th>Previsto no contrato</th><th>Saldo contratual</th><th>Saldo após pedido</th></tr></thead><tbody>'+(p.analiseAtual||p.payload.itens).map(i=>'<tr><td>'+esc(i.nome)+'</td><td>'+esc(i.categoria||'Não cadastrada')+'</td><td>'+esc(i.unidade)+'</td><td>'+esc(i.qtdSolicitada)+'</td><td>'+esc(i.vinculoContrato==='indisponivel'?'Material indisponível':i.vinculoContrato==='ambiguo'?'Correspondência ambígua · conferir':i.foraContrato?'Fora do contrato':'Dentro do contrato')+'</td><td>'+esc(i.foraContrato||i.disponivel===false?'—':i.cotaContratual??'—')+'</td><td>'+esc(i.foraContrato||i.disponivel===false?'—':i.saldoContratual??'—')+'</td><td class="'+(i.ultrapassouCota?'projection-warning':'')+'">'+esc(i.foraContrato||i.disponivel===false?'Não se aplica':i.saldoProjetado??'—')+(i.excedente>0?'<br><strong>Excede '+esc(i.excedente)+' '+esc(i.unidade)+'</strong>':'')+'</td></tr>').join('')+'</tbody></table></div>'+'<p>Projeção: saldo contratual − quantidade pedida. O atendimento do estoque realiza a baixa efetiva.</p>'+(p.requisicao_id?'<p>Requisição do estoque: '+esc(p.requisicao_id)+'</p>':'')+'<details><summary>Histórico do pedido</summary>'+events.map(e=>'<p class="preserve">'+esc(e.usuario_nome)+' · '+esc(e.acao)+' · '+esc(new Date(e.ocorrido_em).toLocaleString('pt-BR'))+(e.motivo?' — '+esc(e.motivo):'')+'</p>').join('')+'</details>';
   if(p.status==='aguardando_gestor'&&project?.pode_aprovar&&data.permissoes.editar&&p.coordenador_id!==currentUserIdentity?.id){
    const actions=document.createElement('div');actions.innerHTML='<label>Observação da análise (obrigatória ao devolver)<textarea data-motivo rows="2" maxlength="2000"></textarea></label><div class="actions"><button type="button" class="primary" data-approve>Aprovar e enviar ao estoque</button><button type="button" data-return>Devolver para ajuste</button></div>';
    const decide=async action=>{
     if(busy)return;const motivo=actions.querySelector('textarea').value.trim();
     if(action==='devolver'&&motivo.length<10){error('Informe o motivo da devolução com ao menos 10 caracteres.');actions.querySelector('textarea').focus();return;}
     busy=true;setDisabled(true);error('');
-    try{await bridge().pedidosOperar(p.id,action,{versao:p.versao,motivo});await refresh();
+    try{await bridge().pedidosOperar(p.id,action,{versao:p.versao,motivo,...(action==='aprovar'&&p.analiseVersao?{analiseVersao:p.analiseVersao}:{})});await refresh();
      if(action==='aprovar')await carregarFluxoNuvem({silencioso:true,renderizar:true});
      showToast(action==='aprovar'?'Pedido aprovado e enviado ao estoque.':'Pedido devolvido ao coordenador.','success');
     }catch(e){error(e.message||'Não foi possível concluir a análise.');}
