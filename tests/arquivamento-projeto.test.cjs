@@ -8,30 +8,30 @@ const site = fs.readFileSync(path.join(root, 'public/integracoes/site.js'), 'utf
 const coordinator = fs.readFileSync(path.join(root, 'public/integracoes/pedidos-coordenacao.js'), 'utf8');
 const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116193000_m3_arquivamento_projetos_fluxos.sql'), 'utf8');
 
-const encoded = html.match(/const LEGACY_M3_B64\\s*=\\s*'([^']+)'/);
+const encoded = html.match(/const LEGACY_M3_B64\s*=\s*'([^']+)'/);
 assert.ok(encoded, 'production HTML must contain the embedded legacy app');
 const legacy = Buffer.from(encoded[1], 'base64').toString('utf8');
 
 const archiveProject = legacy.slice(legacy.indexOf('function excluirCentroCusto(id){'), legacy.indexOf('function restaurarCentroCusto(id){'));
-assert.match(archiveProject, /p\\.ativo=false/);
-assert.doesNotMatch(archiveProject, /n\\.projetos\\s*=\\s*n\\.projetos\\.filter/);
+assert.match(archiveProject, /p\.ativo=false/);
+assert.doesNotMatch(archiveProject, /n\.projetos\s*=\s*n\.projetos\.filter/);
 
 const archiveContract = legacy.slice(legacy.indexOf('function excluirContrato(id){'), legacy.indexOf('function restaurarContrato(id){'));
-assert.match(archiveContract, /c\\.ativo=false/);
-assert.doesNotMatch(archiveContract, /n\\.contratos\\s*=\\s*n\\.contratos\\.filter/);
+assert.match(archiveContract, /c\.ativo=false/);
+assert.doesNotMatch(archiveContract, /n\.contratos\s*=\s*n\.contratos\.filter/);
 
-assert.match(legacy, /function restaurarCentroCusto\\(id\\)[\\s\\S]*?p\\.ativo=true/);
-assert.match(legacy, /function restaurarContrato\\(id\\)[\\s\\S]*?c\\.ativo=true/);
-assert.match(legacy, /function linhasGdcCentros\\(s\\)[\\s\\S]*?ativo:p\\.ativo!==false/);
-assert.match(legacy, /function linhasGdcContratos\\(s\\)[\\s\\S]*?ativo:c\\.ativo!==false/);
-assert.match(legacy, /function montarEstadoNuvem\\(d\\)[\\s\\S]*?ativo:p\\.ativo!==false[\\s\\S]*?ativo:c\\.ativo!==false/);
-assert.match(legacy, /function renderMovimentacao\\(\\)[\\s\\S]*?state\\.projetos\\.filter\\(p=>p\\.ativo!==false/);
+assert.match(legacy, /function restaurarCentroCusto\(id\)[\s\S]*?p\.ativo=true/);
+assert.match(legacy, /function restaurarContrato\(id\)[\s\S]*?c\.ativo=true/);
+assert.match(legacy, /function linhasGdcCentros\(s\)[\s\S]*?ativo:p\.ativo!==false/);
+assert.match(legacy, /function linhasGdcContratos\(s\)[\s\S]*?ativo:c\.ativo!==false/);
+assert.match(legacy, /function montarEstadoNuvem\(d\)[\s\S]*?ativo:p\.ativo!==false[\s\S]*?ativo:c\.ativo!==false/);
+assert.match(legacy, /function renderMovimentacao\(\)[\s\S]*?state\.projetos\.filter\(p=>p\.ativo!==false/);
 
-assert.match(html, /ativo: p\\.ativo !== false/);
-assert.match(html, /projetosAtivos\\.forEach\\(p =>/);
-assert.match(site, /activeProjects=\\(\\)=>selectOptions\\(ctx\\.projetos\\.filter\\(p=>p\\.ativo!==false\\)\\)/);
-assert.match(coordinator, /p\\.pode_solicitar&&p\\.ativo!==false/);
-assert.match(migration, /p\\.ativo is distinct from false/);
+assert.match(html, /ativo: p\.ativo !== false/);
+assert.match(html, /projetosAtivos\.forEach\(p =>/);
+assert.match(site, /activeProjects=\(\)=>selectOptions\(ctx\.projetos\.filter\(p=>p\.ativo!==false\)\)/);
+assert.match(coordinator, /p\.pode_solicitar&&p\.ativo!==false/);
+assert.match(migration, /p\.ativo is distinct from false/);
 assert.match(migration, /Projeto arquivado/);
 
 // Regression model: archiving updates the parent row and leaves its item rows untouched.
