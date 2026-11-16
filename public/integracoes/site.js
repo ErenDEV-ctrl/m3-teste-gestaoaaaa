@@ -15,9 +15,9 @@
  const button=(label,action,id='')=>`<button type="button" class="evo-button" data-evo-action="${esc(action)}" data-evo-id="${esc(id)}">${esc(label)}</button>`;
  const selectOptions=(rows,field='id',label='nome')=>rows.map(r=>[r[field],r[label]]);
  const field=(key,label,type='text',options=[],value='')=>({key,label,type,options,value});
- const projects=()=>selectOptions(ctx.projetos);
+ const projects=()=>selectOptions(ctx.projetos); const activeProjects=()=>selectOptions(ctx.projetos.filter(p=>p.ativo!==false));
  const assets=()=>records('ativo').map(r=>[r.id,[r.codigo,r.codigo_frota,title(r)].filter(Boolean).join(' · ')]);
- function baseFields(){return [field('projeto_id','Projeto','select',projects()),field('referencia','Referência do documento'),field('periodo','Mês de referência','month',[],month),field('evidencia','Documento ou justificativa','textarea')];}
+ function baseFields(){return [field('projeto_id','Projeto','select',activeProjects()),field('referencia','Referência do documento'),field('periodo','Mês de referência','month',[],month),field('evidencia','Documento ou justificativa','textarea')];}
  function inform(message,error=false){const el=document.getElementById('evo-message');if(el){el.textContent=message;el.className='evo-notice'+(error?' evo-error':'');}else showToast(message,error?'warning':'info');}
  const setores=[
  ['operacional','Operacional',['legacy-dashboard','solicitacao','integracao-uniformes']],
@@ -226,7 +226,7 @@
   else if(action==='orcamento_registrar')fields=[...baseFields(),field('valor_centavos','Orçamento aprovado','money')];
   else if(action==='configurar')fields=[field('ativo','Ativar novos fluxos','select',[['true','Ativar'],['false','Desativar']],String(ctx.config.ativo)),field('centro_estoque_id','Almoxarifado Central','select',selectOptions(ctx.centros),(ctx.config.centro_estoque_id||'')),field('limite_baixa_centavos','Limite em reais para exigir Diretoria (vazio: sempre)','money'),...evidence];
   else if(action==='acesso_configurar')fields=[field('usuario_id','Usuário','select',selectOptions(ctx.usuarios)),field('projetos','Projetos autorizados','multiselect',projects()),field('setores','Responsabilidades adicionais','multiselect',[['patrimonio','Patrimônio'],['frotas','Frotas'],['auditoria','Auditoria']]),field('global','Visão global para responsáveis centrais','select',[['false','Não'],['true','Sim']]),...evidence];
-  else if(action==='mapa_configurar')fields=[field('projeto_id','Projeto','select',projects()),field('centro_inventario_id','Centro no Inventário','select',selectOptions(ctx.centros)),...evidence];
+  else if(action==='mapa_configurar')fields=[field('projeto_id','Projeto','select',activeProjects()),field('centro_inventario_id','Centro no Inventário','select',selectOptions(ctx.centros)),...evidence];
   else if(['nf_receber','servico_validar'].includes(action)){receiveDialog(action,r);return;}
   else if(action==='nf_xml'){invoiceDialog();return;}else if(action==='nf_pdf'){invoicePdfDialog();return;}else if(action==='nf_documentos'){pdfDocuments(r);return;}
   else if(action==='inventario_conferir'){inventoryDialog(r);return;}
@@ -255,7 +255,7 @@
  });}
  function inventoryDialog(r){const fields=r.dados.snapshot.flatMap((a,n)=>[field('resultado_'+n,(a.codigo_frota||a.codigo)+' · '+a.descricao,'select',[['localizado','Localizado no projeto'],['situacao_justificada','Fora do projeto com situação justificada'],['local_divergente','Localização divergente'],['nao_localizado','Não localizado'],['danificado','Danificado']]),field('evidencia_'+n,'Observação e evidências da unidade','textarea'),field('prazo_'+n,'Prazo de tratamento, se divergente','date')]);
   dialog('Conferência de todas as unidades',fields,async(params,key)=>{const linhas=r.dados.snapshot.map((a,n)=>({ativo_id:a.id,resultado:params['resultado_'+n],evidencia:params['evidencia_'+n],prazo:params['prazo_'+n],responsavel_id:ctx.perfil.id,critica:true,impacto_financeiro:false}));await execute('inventario_conferir',{id:r.id,linhas},key);});}
- function allocationDialog(r){const fields=[field('evidencia','Critério e documentação do rateio','textarea'),...ctx.projetos.map((p,n)=>field('valor_'+n,p.nome+' — valor atribuído','money',[], '0,00'))];dialog('Ratear sem duplicar a despesa',fields,async(params,key)=>{const linhas=ctx.projetos.map((p,n)=>({projeto_id:p.id,valor_centavos:params['valor_'+n]})).filter(l=>l.valor_centavos>0);await execute('operacao_ratear',{id:r.id,linhas,evidencia:params.evidencia},key);});}
+ function allocationDialog(r){const projetosAtivos=ctx.projetos.filter(p=>p.ativo!==false);const fields=[field('evidencia','Critério e documentação do rateio','textarea'),...projetosAtivos.map((p,n)=>field('valor_'+n,p.nome+' — valor atribuído','money',[], '0,00'))];dialog('Ratear sem duplicar a despesa',fields,async(params,key)=>{const linhas=projetosAtivos.map((p,n)=>({projeto_id:p.id,valor_centavos:params['valor_'+n]})).filter(l=>l.valor_centavos>0);await execute('operacao_ratear',{id:r.id,linhas,evidencia:params.evidencia},key);});}
  const originalLogout=logoutSiteM3;logoutSiteM3=async function(){window.M3Chat?.reset();window.M3Uniformes?.reset();window.M3Conferencia?.reset();window.M3Frotas?.stop();return originalLogout();};
  install();
 })();

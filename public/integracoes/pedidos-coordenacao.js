@@ -88,7 +88,7 @@
  function render(){
   const box=view.querySelector('[data-content]');box.replaceChildren();
   if(!data)return;
-  const mine=data.projetos.filter(p=>p.pode_solicitar);
+  const mine=data.projetos.filter(p=>p.pode_solicitar&&p.ativo!==false);
   if(currentRole==='coordenador'&&data.permissoes.inserir&&mine.length)renderForm(box,mine);
   else if(currentRole==='coordenador'&&!mine.length)box.insertAdjacentHTML('beforeend','<div class="card"><h3>Nenhum projeto vinculado</h3><p>O administrador precisa vincular seu perfil aos projetos antes do primeiro pedido.</p></div>');
   if(currentIsAdmin)renderAdmin(box);
@@ -186,7 +186,7 @@
  }
  function renderAdmin(box){
   const card=document.createElement('details');card.className='card';
-  card.innerHTML='<summary>Vincular coordenadores e gestores aos projetos</summary><p>Crie os usuários na Administração. Selecione o setor Coordenador e a permissão Operador para quem solicita; o gestor continua no setor Operacional. Os vínculos abaixo definem os projetos de cada pessoa.</p><form data-binding><label>Usuário<select name="usuario" required><option value="">Selecione</option>'+data.usuarios.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.nome)+' · '+esc(u.setor)+'</option>').join('')+'</select></label><label>Projeto<select name="projeto" required>'+data.projetos.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>').join('')+'</select></label><div class="actions"><button class="primary">Salvar vínculo</button></div></form><div data-bindings></div>';
+  card.innerHTML='<summary>Vincular coordenadores e gestores aos projetos</summary><p>Crie os usuários na Administração. Selecione o setor Coordenador e a permissão Operador para quem solicita; o gestor continua no setor Operacional. Os vínculos abaixo definem os projetos de cada pessoa.</p><form data-binding><label>Usuário<select name="usuario" required><option value="">Selecione</option>'+data.usuarios.map(u=>'<option value="'+esc(u.id)+'">'+esc(u.nome)+' · '+esc(u.setor)+'</option>').join('')+'</select></label><label>Projeto<select name="projeto" required>'+data.projetos.filter(p=>p.ativo!==false).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nome)+'</option>').join('')+'</select></label><div class="actions"><button class="primary">Salvar vínculo</button></div></form><div data-bindings></div>';
   const form=card.querySelector('form');
   form.onsubmit=async e=>{
    e.preventDefault();if(busy)return;
