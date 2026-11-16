@@ -6,7 +6,7 @@ const root = path.resolve(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 const site = fs.readFileSync(path.join(root, 'public/integracoes/site.js'), 'utf8');
 const coordinator = fs.readFileSync(path.join(root, 'public/integracoes/pedidos-coordenacao.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116193000_m3_arquivamento_projetos_fluxos.sql'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116185618_m3_arquivamento_projetos_fluxos.sql'), 'utf8');
 
 const encoded = html.match(/const LEGACY_M3_B64\s*=\s*'([^']+)'/);
 assert.ok(encoded, 'production HTML must contain the embedded legacy app');
