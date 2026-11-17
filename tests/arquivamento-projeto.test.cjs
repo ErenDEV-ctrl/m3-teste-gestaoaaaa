@@ -36,6 +36,8 @@ assert.match(legacy, /valorTotalImportado\/\(cotaImportada\|\|quantidadeImportad
 assert.match(legacy, /cota:cotaContrato,saldo:cotaContrato/);
 assert.match(legacy, /function editarSaldoFinanceiroProjeto\(id\)[\s\S]*?projeto\.saldoFinanceiroAjuste=/);
 assert.match(legacy, /function renderMovimentacao\(\)[\s\S]*?state\.projetos\.filter\(p=>p\.ativo!==false/);
+assert.match(legacy, /function renderContratos\(\)[\s\S]*?projetosDoContrato\.find\(p=>p\.ativo!==false\)\|\|\(contratosMostrarArquivados\?projetosDoContrato\[0\]:undefined\)/);
+assert.match(legacy, /projetosParaSaldo=c\.ativo===false\?projetosDoContrato:projetosDoContrato\.filter\(p=>p\.ativo!==false\)/);
 
 // Exercise the real spreadsheet parser with an item total and no unit-price column.
 const importStart = legacy.indexOf('const ALIASES_IMPORT={');
