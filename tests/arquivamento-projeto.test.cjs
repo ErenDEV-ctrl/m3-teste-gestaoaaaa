@@ -1,56 +1,94 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const assert = require('node:assert/strict');
+YªçŠx³±×œ•ªŞw­…Ê'²Û¬zW­~Šëy«,Š	ÚnW¯j¸šnW¬YªçŠxÇ¬uç%j·Â+ar‰ì¶ë•ë_¢ºŞjË"‚v›•ëÚ®&›•ëÛÛœİœÈH™\]Z\™J	Û›ÙN™œÉÊNÃB˜ÛÛœİ]H™\]Z\™J	Û›ÙNœ]	ÊNÃB˜ÛÛœİ\ÜÙ\H™\]Z\™J	Û›ÙN˜\ÜÙ\ÜİšXİ	ÊNÃBƒB˜ÛÛœİ›ÛİH]œ™\ÛÛ™J×Ù\›˜[YK	Ë‹‰ÊNÃB˜ÛÛœİ[HœËœ™XYš[TŞ[˜Ê]š›Ú[Š›Ûİ	ÜX›XËÚ[™^š[	ÊK	İ]	ÊNÃB˜ÛÛœİÚ]HHœËœ™XYš[TŞ[˜Ê]š›Ú[Š›Ûİ	ÜX›XËÚ[YÜ˜XÛÙ\ËÜÚ]KšœÉÊK	İ]	ÊNÃB˜ÛÛœİÛÛÜ™[˜]ÜˆHœËœ™XYš[TŞ[˜Ê]š›Ú[Š›Ûİ	ÜX›XËÚ[YÜ˜XÛÙ\ËÜYYÜËXÛÛÜ™[˜XØ[ËšœÉÊK	İ]	ÊNÃB˜ÛÛœİZYÜ˜][ÛˆHœËœ™XYš[TŞ[˜Ê]š›Ú[Š›Ûİ	Üİ\X˜\ÙKÛZYÜ˜][ÛœËÌŒŒLLMŒNMŒNÛL×Ø\œ]Z]˜[Y[×Ü›Ú™]Ü×Ù›^ÜËœÜ[	ÊK	İ]	ÊNÃB˜ÛÛœİ˜[[˜ÙSZYÜ˜][ÛˆHœËœ™XYš[TŞ[˜Ê]š›Ú[Š›Ûİ	Üİ\X˜\ÙKÛZYÜ˜][ÛœËÌŒŒLLMÌMLLWÙY]\—ÜØ[×Ùš[˜[˜ÙZ\›×Ü›Ú™]ËœÜ[	ÊK	İ]	ÊNÃBƒB˜ÛÛœİ[˜ÛÙYH[›X]Ú
+ØÛÛœİQĞPÖWÓL×ĞÊWÊ‰Ê×‰×JÊIËÊNÃB˜\ÜÙ\›ÚÊ[˜ÛÙY	Ü›ÙXİ[ÛˆS]\İÛÛZ[ˆH[X™YYYØXŞH\	ÊNÃB˜ÛÛœİYØXŞHHY™™\‹™œ›ÛJ[˜ÛÙYÌWK	Ø˜\ÙM	ÊKÔİš[™Ê	İ]	ÊNÃBƒB˜ÛÛœİ\˜Ú]™T›Ú™XİHYØXŞKœÛXÙJYØXŞKš[™^ÙŠ	Ù[˜İ[Ûˆ\œ]Z]˜\Ù[›Ğİ\İÊY
+^ÉÊKYØXŞKš[™^ÙŠ	Ù[˜İ[Ûˆ™\İ]\˜\Ù[›Ğİ\İÊY
+^ÉÊJNÃB˜\ÜÙ\›X]Ú
+\˜Ú]™T›Ú™XİÜ˜]]›ÏY˜[ÙKÊNÃB˜\ÜÙ\™Ù\Ó›İX]Ú
+\˜Ú]™T›Ú™XİÛ—œ›Ú™]Ü×ÊWÊ›—œ›Ú™]Ü×™š[\‹ÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ^ÛZ\Ù[›Ğİ\İÑYš[š]]˜[Y[W
+Y
+V×××JÙœ›ÛW
+	ÙÙ×ØÙ[›Ü×Øİ\İÉ×
+W™[]W
+
+W™\W
+	ÚY	Ëİš[™×
+Y
+W
+KÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙW×˜ÛÙOOOIÌŒÍLÉÖ×××JØH^Û\ğèÛÈÙ\°èH›Ü]YXY_W×˜ÛÙOOOIÌŒÍLÉÖ×××JÜ™YÚ\İ›ÜÈš[˜İ[YÜËÊNÃBƒB˜ÛÛœİ\˜Ú]™PÛÛ˜XİHYØXŞKœÛXÙJYØXŞKš[™^ÙŠ	Ù[˜İ[Ûˆ^ÛZ\ÛÛ˜]ÊY
+^ÉÊKYØXŞKš[™^ÙŠ	Ù[˜İ[Ûˆ™\İ]\˜\ÛÛ˜]ÊY
+^ÉÊJNÃB˜\ÜÙ\›X]Ú
+\˜Ú]™PÛÛ˜XİØ×˜]]›ÏY˜[ÙKÊNÃB˜\ÜÙ\™Ù\Ó›İX]Ú
+\˜Ú]™PÛÛ˜XİÛ—˜ÛÛ˜]Ü×ÊWÊ›—˜ÛÛ˜]Ü×™š[\‹ÊNÃBƒB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ™\İ]\˜\Ù[›Ğİ\İ×
+Y
+V×××JÜ˜]]›Ï]YKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ™\İ]\˜\ÛÛ˜]×
+Y
+V×××JØ×˜]]›Ï]YKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ[š\ÑÙĞÙ[›Ü×
+×
+V×××JØ]]›Îœ˜]]›ÈOOY˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ[š\ÑÙĞÛÛ˜]Ü×
+×
+V×××JØ]]›Î˜×˜]]›ÈOOY˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ[Û\‘\İYÓ]™[W
+
+V×××JØ]]›Îœ˜]]›ÈOOY˜[ÙV×××JØ]]›Î˜×˜]]›ÈOOY˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÜØ[×Ùš[˜[˜ÙZ\›×ØZ\İN“[X™\—
+œØ[Ñš[˜[˜ÙZ\›ĞZ\İW
+WÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÜØ[Ñš[˜[˜ÙZ\›ĞZ\İN“[X™\—
+œØ[×Ùš[˜[˜ÙZ\›×ØZ\İW
+WÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ[š\Ô\˜R][œ×
+×××JØÛİNšT™]LÓX]›X^
+˜[Ü“[Y\›×
+›İ×ÚT™]—W
+W
+KÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKØÛİN˜ÛİPÛÛ˜]ËØ[Î˜ÛİPÛÛ˜]ËÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[ÛˆY]\”Ø[Ñš[˜[˜ÙZ\›Ô›Ú™]×
+Y
+V×××JÜ›Ú™]×œØ[Ñš[˜[˜ÙZ\›ĞZ\İOKÊNÃB˜\ÜÙ\›X]Ú
+YØXŞKÙ[˜İ[Ûˆ™[™\“[İš[Y[XØ[×
+
+V×××JÜİ]Wœ›Ú™]Ü×™š[\—
+Oœ˜]]›ÈOOY˜[ÙKÊNÃBƒB˜\ÜÙ\›X]Ú
+[Ø]]›Îˆ˜]]›ÈOOH˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+[Ü›Ú™]ÜĞ]]›Ü×™›Ü‘XXÚ
+O‹ÊNÃB˜\ÜÙ\›X]Ú
+Ú]KØXİ]™T›Ú™XİÏW
+
+OOœÙ[XİÜ[Ûœ×
+İœ›Ú™]Ü×™š[\—
+Oœ˜]]›ÈOOY˜[ÙW
+W
+KÊNÃB˜\ÜÙ\›X]Ú
+ÛÛÜ™[˜]Ü‹ÜœÙWÜÛÛXÚ]\‰‰œ˜]]›ÈOOY˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+ZYÜ˜][Û‹Ü˜]]›È\È\İ[˜İœ›ÛH˜[ÙKÊNÃB˜\ÜÙ\›X]Ú
+ZYÜ˜][Û‹Ô›Ú™]È\œ]Z]˜YËÊNÃB˜\ÜÙ\›X]Ú
+˜[[˜ÙSZYÜ˜][Û‹ØYÛÛ[[ˆYˆ›İ^\İÈØ[×Ùš[˜[˜ÙZ\›×ØZ\İH[Y\šX×
+M—
+H›İ[Y˜][ÚJNÃBƒB‹ËÈ™YÜ™\ÜÚ[Ûˆ[Ù[ˆ\˜Ú]š[™È\]\ÈH\™[›İÈ[™X]™\È]È][H›İÜÈ[İXÚYƒB˜ÛÛœİY™”›İÜÈH
+Û›İÜË™]Ô›İÜËÙ^JHOˆÃBˆÛÛœİÛX\H™]ÈX\
+Û›İÜË›X\
+›İÈOˆÚÙ^J›İÊK›İ×JJNÃBˆÛÛœİ™]ÓX\H™]ÈX\
+™]Ô›İÜË›X\
+›İÈOˆÚÙ^J›İÊK›İ×JJNÃBˆ™]\›ˆÃBˆ\Ù\ÎˆË‹‹›™]ÓX\K™š[\Š
+ÚË›İ×JHOˆ[ÛX\š\ÊÊH”ÓÓ‹œİš[™ÚYJÛX\™Ù]
+ÊJHOOH”ÓÓ‹œİš[™ÚYJ›İÊJK›X\
 
-const root = path.resolve(__dirname, '..');
-const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
-const site = fs.readFileSync(path.join(root, 'public/integracoes/site.js'), 'utf8');
-const coordinator = fs.readFileSync(path.join(root, 'public/integracoes/pedidos-coordenacao.js'), 'utf8');
-const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116185618_m3_arquivamento_projetos_fluxos.sql'), 'utf8');
+Ë›İ×JHOˆ›İÊKBˆ[]\ÎˆË‹‹›ÛX\K™š[\Š
+Ú×JHOˆ[™]ÓX\š\ÊÊJK›X\
 
-const encoded = html.match(/const LEGACY_M3_B64\s*=\s*'([^']+)'/);
-assert.ok(encoded, 'production HTML must contain the embedded legacy app');
-const legacy = Buffer.from(encoded[1], 'base64').toString('utf8');
-
-const archiveProject = legacy.slice(legacy.indexOf('function excluirCentroCusto(id){'), legacy.indexOf('function restaurarCentroCusto(id){'));
-assert.match(archiveProject, /p\.ativo=false/);
-assert.doesNotMatch(archiveProject, /n\.projetos\s*=\s*n\.projetos\.filter/);
-
-const archiveContract = legacy.slice(legacy.indexOf('function excluirContrato(id){'), legacy.indexOf('function restaurarContrato(id){'));
-assert.match(archiveContract, /c\.ativo=false/);
-assert.doesNotMatch(archiveContract, /n\.contratos\s*=\s*n\.contratos\.filter/);
-
-assert.match(legacy, /function restaurarCentroCusto\(id\)[\s\S]*?p\.ativo=true/);
-assert.match(legacy, /function restaurarContrato\(id\)[\s\S]*?c\.ativo=true/);
-assert.match(legacy, /function linhasGdcCentros\(s\)[\s\S]*?ativo:p\.ativo!==false/);
-assert.match(legacy, /function linhasGdcContratos\(s\)[\s\S]*?ativo:c\.ativo!==false/);
-assert.match(legacy, /function montarEstadoNuvem\(d\)[\s\S]*?ativo:p\.ativo!==false[\s\S]*?ativo:c\.ativo!==false/);
-assert.match(legacy, /function renderMovimentacao\(\)[\s\S]*?state\.projetos\.filter\(p=>p\.ativo!==false/);
-
-assert.match(html, /ativo: p\.ativo !== false/);
-assert.match(html, /projetosAtivos\.forEach\(p =>/);
-assert.match(site, /activeProjects=\(\)=>selectOptions\(ctx\.projetos\.filter\(p=>p\.ativo!==false\)\)/);
-assert.match(coordinator, /p\.pode_solicitar&&p\.ativo!==false/);
-assert.match(migration, /p\.ativo is distinct from false/);
-assert.match(migration, /Projeto arquivado/);
-
-// Regression model: archiving updates the parent row and leaves its item rows untouched.
-const diffRows = (oldRows, newRows, key) => {
-  const oldMap = new Map(oldRows.map(row => [key(row), row]));
-  const newMap = new Map(newRows.map(row => [key(row), row]));
-  return {
-    upserts: [...newMap].filter(([k, row]) => !oldMap.has(k) || JSON.stringify(oldMap.get(k)) !== JSON.stringify(row)).map(([, row]) => row),
-    deletes: [...oldMap].filter(([k]) => !newMap.has(k)).map(([, row]) => row)
-  };
-};
-const beforeProject = [{id:'A', nome:'Embrapa', ativo:true}];
-const afterProject = [{id:'A', nome:'Embrapa', ativo:false}];
-const projectDiff = diffRows(beforeProject, afterProject, row => row.id);
-assert.equal(projectDiff.upserts.length, 1);
-assert.equal(projectDiff.upserts[0].ativo, false);
-assert.equal(projectDiff.deletes.length, 0);
-const items = [{centro_id:'A', item_id:'0', nome:'ROCADEIRA'}];
-const itemDiff = diffRows(items, items, row => row.centro_id + '|' + row.item_id);
-assert.equal(itemDiff.deletes.length, 0, 'archiving must not delete project items');
-
-console.log('OK: projeto/contrato arquivam e restauram; itens e histÃ³rico permanecem; novas operaÃ§Ãµes filtram projetos arquivados.');
+Ë›İ×JHOˆ›İÊCBˆNÃBŸNÃB˜ÛÛœİ™Y›Ü™T›Ú™XİHŞÚY‰ĞIË›ÛYN‰Ñ[Xœ˜\IË]]›ÎY_WNÃB˜ÛÛœİY\”›Ú™XİHŞÚY‰ĞIË›ÛYN‰Ñ[Xœ˜\IË]]›Î™˜[Ù_WNÃB˜ÛÛœİ›Ú™XİY™ˆHY™”›İÜÊ™Y›Ü™T›Ú™XİY\”›Ú™Xİ›İÈOˆ›İËšY
+NÃB˜\ÜÙ\™\]X[
+›Ú™XİY™‹\Ù\Ë›[™İJNÃB˜\ÜÙ\™\]X[
+›Ú™XİY™‹\Ù\ÖÌK˜]]›Ë˜[ÙJNÃB˜\ÜÙ\™\]X[
+›Ú™XİY™‹™[]\Ë›[™İ
+NÃB˜ÛÛœİ][\ÈHŞØÙ[›×ÚY‰ĞIË][WÚY‰Ì	Ë›ÛYN‰Ô“ĞĞQRTIßWNÃB˜ÛÛœİ][QY™ˆHY™”›İÜÊ][\Ë][\Ë›İÈOˆ›İË˜Ù[›×ÚY
+È	ß	È
+È›İËš][WÚY
+NÃB˜\ÜÙ\™\]X[
+][QY™‹™[]\Ë›[™İ	Ø\˜Ú]š[™È]\İ›İ[]H›Ú™Xİ][\ÉÊNÃBƒB˜ÛÛœÛÛK›ÙÊ	ÓÒÎˆ›Ú™]ËØÛÛ˜]È\œ]Z]˜[HH™\İ]\˜[NÈ][œÈH\İ0ìÜšXÛÈ\›X[™XÙ[NÈ›İ˜\ÈÜ\˜péğíY\Èš[˜[H›Ú™]ÜÈ\œ]Z]˜YÜË‰ÊNÃB
