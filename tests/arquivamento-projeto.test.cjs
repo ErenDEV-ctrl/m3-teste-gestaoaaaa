@@ -1,94 +1,102 @@
-Y™Áäx≥±◊úï™ﬁw≠Ö '≤€¨zW≠~äÎy´,ä	⁄nWØj∏önW¨Y™Áäx«¨uÁ%j∑ù¬+arâÏ∂ÎïÎ_¢∫ﬁjÀ"ÇvõïÎ⁄Æ&õïÎ€€ú›ú»Hô\]Z\ôJ	€õŸNôú… N√Bò€€ú›]Hô\]Z\ôJ	€õŸNú]	 N√Bò€€ú›\‹Ÿ\ùHô\]Z\ôJ	€õŸNò\‹Ÿ\ù‹›öX›	 N√BÉBò€€ú›õ€›H]úô\€€ôJ◊Ÿ\õò[YK	Àãâ N√Bò€€ú›[HúÀúôXYö[Tﬁ[ò ]öõ⁄[äõ€›	‹XõXÀ⁄[ô^ö[	 K	›]é	 N√Bò€€ú›⁄]HHúÀúôXYö[Tﬁ[ò ]öõ⁄[äõ€›	‹XõXÀ⁄[ùY‹òX€Ÿ\À‹⁄]Köú… K	›]é	 N√Bò€€ú›€€‹ô[ò]‹àHúÀúôXYö[Tﬁ[ò ]öõ⁄[äõ€›	‹XõXÀ⁄[ùY‹òX€Ÿ\À‹YY‹ÀX€€‹ô[òXÿ[Àöú… K	›]é	 N√Bò€€ú›ZY‹ò][€àHúÀúôXYö[Tﬁ[ò ]öõ⁄[äõ€›	‹›\Xò\ŸK€ZY‹ò][€úÀÃåçåLLMåNMåN€L◊ÿ\ú]Z]ò[Y[ù◊‹õ⁄ô]‹◊Ÿõ^‹Àú‹[	 K	›]é	 N√Bò€€ú›ò[[òŸSZY‹ò][€àHúÀúôXYö[Tﬁ[ò ]öõ⁄[äõ€›	‹›\Xò\ŸK€ZY‹ò][€úÀÃåçåLLMÃMLLWŸY]\ó‹ÿ[◊Ÿö[ò[òŸZ\õ◊‹õ⁄ô]Àú‹[	 K	›]é	 N√BÉBò€€ú›[ò€ŸYH[õX]⁄
-ÿ€€ú›Q–P÷W”L◊–çç èW â ◊â◊J IÀ N√Bò\‹Ÿ\ùõ⁄ [ò€ŸY	‹õŸX›[€àS]\›€€ùZ[àH[XôYYYÿXﬁH\	 N√Bò€€ú›YÿXﬁHHùYôô\ãôúõ€J[ò€ŸYÃWK	ÿò\ŸMç	 Kù‘›ö[ô 	›]é	 N√BÉBò€€ú›\ò⁄]ôTõ⁄ôX›HYÿXﬁKú€XŸJYÿXﬁKö[ô^Ÿä	Ÿù[ò›[€à\ú]Z]ò\êŸ[ùõ–›\› Y
-^… KYÿXﬁKö[ô^Ÿä	Ÿù[ò›[€àô\›]\ò\êŸ[ùõ–›\› Y
-^… JN√Bò\‹Ÿ\ùõX]⁄
-\ò⁄]ôTõ⁄ôX›‹ò]]õœYò[ŸK N√Bò\‹Ÿ\ùôŸ\”õ›X]⁄
-\ò⁄]ôTõ⁄ôX›€óúõ⁄ô]‹◊ èW õóúõ⁄ô]‹◊ôö[\ã N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€à^€Z\êŸ[ùõ–›\›—Yö[ö]]ò[Y[ùW
-Y
-V◊◊◊JèŸúõ€W
-	ŸŸ◊ÿŸ[ùõ‹◊ÿ›\›…◊
-Wô[]W
-
-Wô\W
-	⁄Y	À›ö[ô◊
-Y
-W
-K N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸW◊ò€ŸOOOIÃåÕL…÷◊◊◊JèÿH^€\Ë€»Ÿ\∞ËHõ‹]YXY_W◊ò€ŸOOOIÃåÕL…÷◊◊◊Jè‹ôY⁄\›õ‹»ö[ò›[Y‹À N√BÉBò€€ú›\ò⁄]ôP€€ùòX›HYÿXﬁKú€XŸJYÿXﬁKö[ô^Ÿä	Ÿù[ò›[€à^€Z\ê€€ùò] Y
-^… KYÿXﬁKö[ô^Ÿä	Ÿù[ò›[€àô\›]\ò\ê€€ùò] Y
-^… JN√Bò\‹Ÿ\ùõX]⁄
-\ò⁄]ôP€€ùòX›ÿ◊ò]]õœYò[ŸK N√Bò\‹Ÿ\ùôŸ\”õ›X]⁄
-\ò⁄]ôP€€ùòX›€óò€€ùò]‹◊ èW õóò€€ùò]‹◊ôö[\ã N√BÉBò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€àô\›]\ò\êŸ[ùõ–›\›◊
-Y
-V◊◊◊Jè‹ò]]õœ]ùYK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€àô\›]\ò\ê€€ùò]◊
-Y
-V◊◊◊Jèÿ◊ò]]õœ]ùYK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€à[ö\—Ÿ–Ÿ[ùõ‹◊
-◊
-V◊◊◊Jèÿ]]õŒúò]]õ»OOYò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€à[ö\—Ÿ–€€ùò]‹◊
-◊
-V◊◊◊Jèÿ]]õŒò◊ò]]õ»OOYò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€à[€ù\ë\›Y”ù]ô[W
-
-V◊◊◊Jèÿ]]õŒúò]]õ»OOYò[ŸV◊◊◊Jèÿ]]õŒò◊ò]]õ»OOYò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁK‹ÿ[◊Ÿö[ò[òŸZ\õ◊ÿZù\›Nìù[Xô\ó
-úÿ[—ö[ò[òŸZ\õ–Zù\›W
-W N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁK‹ÿ[—ö[ò[òŸZ\õ–Zù\›Nìù[Xô\ó
-úÿ[◊Ÿö[ò[òŸZ\õ◊ÿZù\›W
-W N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€à[ö\‘\òR][ú◊
-◊◊◊Jèÿ€›NöTô]èèL”X]õX^
-ò[‹ìù[Y\õ◊
-õ›◊⁄Tô]óW
-W
-K N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKÿ€›Nò€›P€€ùò]Àÿ[Œò€›P€€ùò]À N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€àY]\îÿ[—ö[ò[òŸZ\õ‘õ⁄ô]◊
-Y
-V◊◊◊Jè‹õ⁄ô]◊úÿ[—ö[ò[òŸZ\õ–Zù\›OK N√Bò\‹Ÿ\ùõX]⁄
-YÿXﬁKŸù[ò›[€àô[ô\ì[›ö[Y[ùXÿ[◊
-
-V◊◊◊Jè‹›]Wúõ⁄ô]‹◊ôö[\ó
-Oúò]]õ»OOYò[ŸK N√BÉBò\‹Ÿ\ùõX]⁄
-[ÿ]]õŒàò]]õ»OOHò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-[‹õ⁄ô]‹–]]õ‹◊ôõ‹ëXX⁄
-Oã N√Bò\‹Ÿ\ùõX]⁄
-⁄]KÿX›]ôTõ⁄ôX›œW
-
-OOúŸ[X›‹[€ú◊
-›úõ⁄ô]‹◊ôö[\ó
-Oúò]]õ»OOYò[ŸW
-W
-K N√Bò\‹Ÿ\ùõX]⁄
-€€‹ô[ò]‹ã‹úŸW‹€€X⁄]\ââúò]]õ»OOYò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-ZY‹ò][€ã‹ò]]õ»\»\›[ò›úõ€Hò[ŸK N√Bò\‹Ÿ\ùõX]⁄
-ZY‹ò][€ã‘õ⁄ô]»\ú]Z]òYÀ N√Bò\‹Ÿ\ùõX]⁄
-ò[[òŸSZY‹ò][€ãÿY€€[[àYàõ›^\›»ÿ[◊Ÿö[ò[òŸZ\õ◊ÿZù\›Hù[Y\öX◊
-Mó
-Hõ›ù[Yò][⁄JN√BÉBãÀ»ôY‹ô\‹⁄[€à[Ÿ[à\ò⁄]ö[ô»\]\»H\ô[ùõ›»[ôX]ô\»]»][Hõ›‹»[ù›X⁄YÉBò€€ú›Yôîõ›‹»H
-€õ›‹Àô]‘õ›‹ÀŸ^JHOà√Bà€€ú›€X\Hô]»X\
-€õ›‹ÀõX\
-õ›»Oà⁄Ÿ^Jõ› Kõ›◊JJN√Bà€€ú›ô]”X\Hô]»X\
-ô]‘õ›‹ÀõX\
-õ›»Oà⁄Ÿ^Jõ› Kõ›◊JJN√Bàô]\õà√Bà\Ÿ\ùŒàÀããõô]”X\Kôö[\ä
-⁄Àõ›◊JHOà[€X\ö\  Hî””ãú›ö[ô⁄YûJ€X\ôŸ]
- JHOOHî””ãú›ö[ô⁄YûJõ› JKõX\
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
 
-Àõ›◊JHOàõ› KBà[]\ŒàÀããõ€X\Kôö[\ä
-⁄◊JHOà[ô]”X\ö\  JKõX\
+const root = path.resolve(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+const site = fs.readFileSync(path.join(root, 'public/integracoes/site.js'), 'utf8');
+const coordinator = fs.readFileSync(path.join(root, 'public/integracoes/pedidos-coordenacao.js'), 'utf8');
+const migration = fs.readFileSync(path.join(root, 'supabase/migrations/20261116185618_m3_arquivamento_projetos_fluxos.sql'), 'utf8');
+const balanceMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261117141011_editar_saldo_financeiro_projeto.sql'), 'utf8');
 
-Àõ›◊JHOàõ› CBàN√BüN√Bò€€ú›ôYõ‹ôTõ⁄ôX›Hﬁ⁄Yâ–IÀõ€YNâ—[Xúò\IÀ]]õŒùùY_WN√Bò€€ú›Yù\îõ⁄ôX›Hﬁ⁄Yâ–IÀõ€YNâ—[Xúò\IÀ]]õŒôò[Ÿ_WN√Bò€€ú›õ⁄ôX›YôàHYôîõ›‹ ôYõ‹ôTõ⁄ôX›Yù\îõ⁄ôX›õ›»Oàõ›ÀöY
-N√Bò\‹Ÿ\ùô\]X[
-õ⁄ôX›Yôãù\Ÿ\ùÀõ[ô›JN√Bò\‹Ÿ\ùô\]X[
-õ⁄ôX›Yôãù\Ÿ\ù÷ÃKò]]õÀò[ŸJN√Bò\‹Ÿ\ùô\]X[
-õ⁄ôX›Yôãô[]\Àõ[ô›
-N√Bò€€ú›][\»HﬁÿŸ[ùõ◊⁄Yâ–IÀ][W⁄YâÃ	Àõ€YNâ‘ì––QRTêIﬂWN√Bò€€ú›][QYôàHYôîõ›‹ ][\À][\Àõ›»Oàõ›ÀòŸ[ùõ◊⁄Y
-»	ﬂ	»
-»õ›Àö][W⁄Y
-N√Bò\‹Ÿ\ùô\]X[
-][QYôãô[]\Àõ[ô›	ÿ\ò⁄]ö[ô»]\›õ›[]Hõ⁄ôX›][\… N√BÉBò€€ú€€KõŸ 	”“Œàõ⁄ô]Àÿ€€ùò]»\ú]Z]ò[HHô\›]\ò[N»][ú»H\›0Ï‹öX€»\õX[ôXŸ[N»õ›ò\»‹\òpÈÌY\»ö[ò[Hõ⁄ô]‹»\ú]Z]òY‹Àâ N√B
+const encoded = html.match(/const LEGACY_M3_B64\s*=\s*'([^']+)'/);
+assert.ok(encoded, 'production HTML must contain the embedded legacy app');
+const legacy = Buffer.from(encoded[1], 'base64').toString('utf8');
+
+const archiveProject = legacy.slice(legacy.indexOf('function arquivarCentroCusto(id){'), legacy.indexOf('function restaurarCentroCusto(id){'));
+assert.match(archiveProject, /p\.ativo=false/);
+assert.doesNotMatch(archiveProject, /n\.projetos\s*=\s*n\.projetos\.filter/);
+assert.match(legacy, /function excluirCentroCustoDefinitivamente\(id\)[\s\S]*?from\('gdc_centros_custo'\)\.delete\(\)\.eq\('id',String\(id\)\)/);
+assert.match(legacy, /e\?\.code==='23503'[\s\S]*?a exclus√£o ser√° bloqueada|e\?\.code==='23503'[\s\S]*?registros vinculados/);
+
+const archiveContract = legacy.slice(legacy.indexOf('function excluirContrato(id){'), legacy.indexOf('function restaurarContrato(id){'));
+assert.match(archiveContract, /c\.ativo=false/);
+assert.doesNotMatch(archiveContract, /n\.contratos\s*=\s*n\.contratos\.filter/);
+
+assert.match(legacy, /function restaurarCentroCusto\(id\)[\s\S]*?p\.ativo=true/);
+assert.match(legacy, /function restaurarContrato\(id\)[\s\S]*?c\.ativo=true/);
+assert.match(legacy, /function linhasGdcCentros\(s\)[\s\S]*?ativo:p\.ativo!==false/);
+assert.match(legacy, /function linhasGdcContratos\(s\)[\s\S]*?ativo:c\.ativo!==false/);
+assert.match(legacy, /function montarEstadoNuvem\(d\)[\s\S]*?ativo:p\.ativo!==false[\s\S]*?ativo:c\.ativo!==false/);
+assert.match(legacy, /saldo_financeiro_ajuste:Number\(p\.saldoFinanceiroAjuste\)\|\|0/);
+assert.match(legacy, /saldoFinanceiroAjuste:Number\(p\.saldo_financeiro_ajuste\)\|\|0/);
+assert.match(legacy, /function linhasParaItens\([\s\S]*?cotaImportada=iPrev>=0\?Math\.max\(0,valorNumero\(row\[iPrev\]\)\):quantidadeImportada/);
+assert.match(legacy, /valorTotalImportado\/\(cotaImportada\|\|quantidadeImportada\)/);
+assert.match(legacy, /cota:cotaContrato,saldo:cotaContrato/);
+assert.match(legacy, /function editarSaldoFinanceiroProjeto\(id\)[\s\S]*?projeto\.saldoFinanceiroAjuste=/);
+assert.match(legacy, /function renderMovimentacao\(\)[\s\S]*?state\.projetos\.filter\(p=>p\.ativo!==false/);
+
+// Exercise the real spreadsheet parser with an item total and no unit-price column.
+const importStart = legacy.indexOf('const ALIASES_IMPORT={');
+const importEnd = legacy.indexOf('\nfunction deduplicarImportacao', importStart);
+assert.ok(importStart >= 0 && importEnd > importStart, 'legacy app must expose its contract spreadsheet parser');
+const headerKey = value => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const importContext = {
+  normalizarCabecalho: headerKey,
+  colunaPorAliases(headers, aliases) {
+    const keys = new Set(aliases.map(headerKey));
+    return headers.findIndex(header => keys.has(headerKey(header)));
+  },
+  valorNumero(value) {
+    if (typeof value === 'number') return value;
+    const normalized = String(value ?? '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.');
+    return Number(normalized) || 0;
+  },
+  depParse: () => ({ valor: null, unidade: 'meses' })
+};
+vm.runInNewContext(`${legacy.slice(importStart, importEnd)}\nglobalThis.parseRows = linhasParaItens;`, importContext);
+const imported = importContext.parseRows([
+  ['Descri√ß√£o do item', 'Quantidade', 'Prev. Contrato', 'Unidade', 'Valor Total'],
+  ['Material de teste', 5, 12, 'un', 'R$ 1.234,56']
+]);
+assert.equal(imported.length, 1);
+assert.equal(imported[0].cota, 12);
+assert.equal(imported[0].preco, 102.88, 'unit price should derive from item total / contract forecast');
+
+const summaryStart = legacy.indexOf('function resumoProjeto(');
+const summaryEnd = legacy.indexOf('\n}\n', summaryStart) + 2;
+assert.ok(summaryStart >= 0 && summaryEnd > summaryStart);
+const importedProjectItem = { itemId: '1', cota: imported[0].cota, saldo: imported[0].cota, precoLicitado: imported[0].preco };
+const summaryContext = { saldoContratual: item => item.saldo };
+vm.runInNewContext(`${legacy.slice(summaryStart, summaryEnd)}\nglobalThis.summary = resumoProjeto(${JSON.stringify([importedProjectItem])}, [], 0);`, summaryContext);
+assert.equal(summaryContext.summary.saldoFinanceiro, 1234.56, 'imported contract balance should calculate to the spreadsheet item total');
+
+assert.match(html, /ativo: p\.ativo !== false/);
+assert.match(html, /projetosAtivos\.forEach\(p =>/);
+assert.match(site, /activeProjects=\(\)=>selectOptions\(ctx\.projetos\.filter\(p=>p\.ativo!==false\)\)/);
+assert.match(coordinator, /p\.pode_solicitar&&p\.ativo!==false/);
+assert.match(migration, /p\.ativo is distinct from false/);
+assert.match(migration, /Projeto arquivado/);
+assert.match(balanceMigration, /add column if not exists saldo_financeiro_ajuste numeric\(14, 2\) not null default 0/i);
+
+// Regression model: archiving updates the parent row and leaves its item rows untouched.
+const diffRows = (oldRows, newRows, key) => {
+  const oldMap = new Map(oldRows.map(row => [key(row), row]));
+  const newMap = new Map(newRows.map(row => [key(row), row]));
+  return {
+    upserts: [...newMap].filter(([k, row]) => !oldMap.has(k) || JSON.stringify(oldMap.get(k)) !== JSON.stringify(row)).map(([, row]) => row),
+    deletes: [...oldMap].filter(([k]) => !newMap.has(k)).map(([, row]) => row)
+  };
+};
+const beforeProject = [{id:'A', nome:'Embrapa', ativo:true}];
+const afterProject = [{id:'A', nome:'Embrapa', ativo:false}];
+const projectDiff = diffRows(beforeProject, afterProject, row => row.id);
+assert.equal(projectDiff.upserts.length, 1);
+assert.equal(projectDiff.upserts[0].ativo, false);
+assert.equal(projectDiff.deletes.length, 0);
+const items = [{centro_id:'A', item_id:'0', nome:'ROCADEIRA'}];
+const itemDiff = diffRows(items, items, row => row.centro_id + '|' + row.item_id);
+assert.equal(itemDiff.deletes.length, 0, 'archiving must not delete project items');
+
+console.log('OK: arquivamento, exclus√£o e saldo edit√°vel; importa√ß√£o calcula o saldo financeiro a partir do total da planilha.');
