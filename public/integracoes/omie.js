@@ -126,7 +126,18 @@ function renderMapaItensOmie(chave) {
 async function chamarEdgeOmie(payload) {
     const bridge = m3BridgeAtual();
     if (!siteAuthenticated || !bridge?.omieNotas) throw new Error('Entre no M3 e aguarde a conexão com a nuvem para consultar o Omie.');
-    const result = await bridge.omieNotas(payload);
+    let result;
+    try {
+        result = await bridge.omieNotas(payload);
+    } catch (error) {
+        let message = error?.message || 'Falha ao consultar o Omie.';
+        try {
+            const response = error?.context;
+            const detail = response?.clone ? await response.clone().json() : await response?.json?.();
+            if (detail?.error) message = detail.error;
+        } catch (_) {}
+        throw new Error(message);
+    }
     if (result?.error) throw new Error(result.error);
     return result;
 }
