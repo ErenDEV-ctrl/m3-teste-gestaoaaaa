@@ -25,7 +25,7 @@
  ['compras','Compras',['compras-aberto','compras-andamento','compras-finalizacao','compras-finalizadas']],
  ['patrimonio','Patrimônio',['integracao-patrimonio','integracao-emprestimos','integracao-manutencoes','integracao-baixas','integracao-inventarios']],
  ['frotas','Frotas',['integracao-frotas']],
- ['financeiro','Financeiro',['financeiro-dashboard','financeiro-contas','financeiro-fluxo','financeiro-historico','integracao-custos','integracao-receitas']],
+ ['financeiro','Financeiro',['financeiro-dashboard','financeiro-contas','financeiro-fluxo','financeiro-historico','omie-notas','integracao-custos','integracao-receitas']],
  ['diretoria','Diretoria',['compras-diretoria','diretoria-historico','integracao-painel']],
  ['administracao','Administração',['legacy-administracao','integracao-acessos']]
  ];
